@@ -769,12 +769,16 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
     const ultimo = d[d.length - 1];
     const hace = (n) => { const x = new Date(ultimo + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
     const opciones = [['Todo', d[0], ultimo], ['Últimos 90 días', hace(89), ultimo], ['Últimos 30 días', hace(29), ultimo]];
+    const hoy = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+    const ayer = (() => { const x = new Date(hoy + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); })();
+    opciones.push(['Ayer', ayer, ayer], ['Hoy', hoy, hoy]);
     const vv = dash.data('velas');
     const diasVelas = vv.status === 'ok' && vv.data && vv.data.dias ? Object.keys(vv.data.dias).map((k) => k.split('|')[1]).sort() : [];
     if (diasVelas.length) opciones.push(['Con velas', diasVelas[0], ultimo]);
     el.replaceChildren(...opciones.map(([txt, a, b]) => {
-      const desde = d.find((x) => x >= a) || d[0];
+      let desde = d.find((x) => x >= a) || d[0];
       let hasta = d[0]; for (const x of d) if (x <= b) hasta = x;
+      if (!d.some((x) => x >= a && x <= b)) { desde = a; hasta = b; } // sin operaciones ese día: rango exacto (vacío)
       const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = txt;
       btn.setAttribute('aria-pressed', String(desde === r.desde && hasta === r.hasta));
       btn.addEventListener('click', () => aplicar(desde, hasta));
