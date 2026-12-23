@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel de trading</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#05070a">
 <style>
 :root{--cds-gap-sm:8px;--cds-gap-md:16px;--cds-pad-md:16px;--cds-radius:10px;--cds-font-size-caption:12px;--cds-shadow-popover:0 8px 24px rgb(0 0 0 / .45)}
 html,body{margin:0;background:#05070a;color-scheme:dark}
@@ -48,7 +52,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     </button>
   </div>
   <header class="hx-top" id="cabecera">
-    <p class="hx-eyebrow">Interactive Brokers · Cuenta real · USD</p>
+    <p class="hx-eyebrow"><svg class="hx-logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="hxlg-a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffc53d"/></linearGradient><linearGradient id="hxlg-f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#121820"/><stop offset="1" stop-color="#05070a"/></linearGradient></defs><circle cx="32" cy="32" r="32" fill="url(#hxlg-f)"/><circle cx="32" cy="32" r="31.25" fill="none" stroke="#ffb000" stroke-opacity=".35" stroke-width="1.5"/><g stroke-linecap="round" transform="translate(32 31) scale(.82) translate(-32 -30)"><line x1="17" y1="30" x2="17" y2="50" stroke="#8e9aa3" stroke-width="2.4"/><rect x="12.5" y="35" width="9" height="11" rx="2" fill="#8e9aa3"/><line x1="32" y1="21" x2="32" y2="45" stroke="#c9d2d8" stroke-width="2.4"/><rect x="27.5" y="26" width="9" height="14" rx="2" fill="#c9d2d8"/><line x1="47" y1="10" x2="47" y2="38" stroke="#ffb000" stroke-width="2.4"/><rect x="42.5" y="14" width="9" height="19" rx="2" fill="url(#hxlg-a)"/></g></svg>Interactive Brokers · Cuenta real · USD</p>
     <h1 class="hx-h">Historial de operaciones</h1>
     <p class="hx-lead" data-read lang="es">Del <b data-draw="l-desde">—</b> al <b data-draw="l-hasta">—</b>: <b data-draw="l-ops" class="dash-skeleton" data-source="resumen" data-field="operaciones" data-row="0">—</b> <span data-draw="l-ops-txt">—</span> y un P&amp;L <span data-draw="l-modo">—</span> de <b data-draw="l-pl" class="dash-skeleton" data-source="resumen" data-field="pl_realizado" data-row="0">—</b>.</p>
   </header>
@@ -387,6 +391,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   .hx .hx-bar{gap:8px}
   .hx .hx-tv{height:60vh}
 }
+/* Logo */
+.hx .hx-eyebrow{display:flex;align-items:center;gap:10px}
+.hx .hx-logo{width:28px;height:28px;flex:none;border-radius:50%;box-shadow:0 0 14px rgb(255 176 0 / .25)}
 /* Subtexto de una cifra */
 .hx .hx-kpi-sub{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--color-fg-muted)}
 /* Plegado de operaciones y visor TradingView */
