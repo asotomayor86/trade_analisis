@@ -1,0 +1,1624 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de trading</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--cds-gap-sm:8px;--cds-gap-md:16px;--cds-pad-md:16px;--cds-radius:10px;--cds-font-size-caption:12px;--cds-shadow-popover:0 8px 24px rgb(0 0 0 / .45)}
+html,body{margin:0;background:#05070a;color-scheme:dark}
+@media (prefers-color-scheme: light){html,body{background:#e8ecef;color-scheme:light}}
+body{padding:20px clamp(12px,3vw,32px) 40px}
+.dash-skeleton{opacity:.55}
+#panel-aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0f0f;color:#ffd7d7;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font:13px system-ui;z-index:50}
+#panel-aviso[hidden]{display:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="/dash-shim.js"></script>
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap");
+.hx{--hx-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--hx-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-family:var(--hx-sans);font-size:14px;color:var(--color-fg);display:grid;gap:20px}
+.hx-top{display:grid;gap:var(--cds-gap-sm)}
+.hx-eyebrow{margin:0;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);letter-spacing:.02em}
+.hx-h{margin:0;font-family:var(--hx-sans);font-weight:600;font-size:clamp(20px,3vw,26px);line-height:1.15;letter-spacing:-.01em}
+.hx-lead{margin:0;color:var(--color-fg-muted);max-width:70ch;font-size:14px}
+.hx-lead b{color:var(--color-fg);font-weight:500;font-family:var(--hx-mono);font-size:13px}
+.hx-pos{color:var(--color-ok)!important}.hx-neg{color:var(--color-bad)!important}
+@media (prefers-reduced-motion:reduce){.hx *{animation:none!important;transition:none!important}}
+</style>
+
+<div class="hx">
+  <div class="hx-bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <header class="hx-top" id="cabecera">
+    <p class="hx-eyebrow">Interactive Brokers · Cuenta real · USD</p>
+    <h1 class="hx-h">Historial de operaciones</h1>
+    <p class="hx-lead" data-read lang="es">Del <b data-draw="l-desde">—</b> al <b data-draw="l-hasta">—</b>: <b data-draw="l-ops" class="dash-skeleton" data-source="resumen" data-field="operaciones" data-row="0">—</b> <span data-draw="l-ops-txt">—</span> y un P&amp;L <span data-draw="l-modo">—</span> de <b data-draw="l-pl" class="dash-skeleton" data-source="resumen" data-field="pl_realizado" data-row="0">—</b>.</p>
+  </header>
+
+  <style>
+  .hx-range{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:6px;padding:12px 14px;display:grid;gap:10px}
+  .hx-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+  .hx-sep{width:1px;height:18px;background:var(--color-border-line)}
+  .hx-field{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-fg-muted)}
+  .hx-field input{font-family:var(--hx-mono);font-size:12px;width:96px;height:24px;padding:0 6px;border-radius:4px;border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg)}
+  .hx-field input:focus-visible{outline:2px solid var(--color-fg);outline-offset:1px}
+  .hx-field input:not(:placeholder-shown){border-color:var(--color-fg)}
+  .hx-lbl{font-size:12px;font-weight:600}
+  .hx-field input.hx-sm{width:64px}
+  .hx-field input.hx-xs{width:46px}
+  .hx-quitar{border:1px solid var(--color-border-line)!important}
+  .hx-slide-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}
+  @media (max-width:600px){.hx-slide-row{grid-template-columns:minmax(0,1fr)}}
+  .hx-note{margin:0;color:var(--color-fg-muted);font-size:12px;max-width:90ch}
+  .hx-dates{font-family:var(--hx-mono);font-size:12px}
+  .hx-dates span{color:var(--color-fg-muted);margin:0 6px}
+  .hx-slider{position:relative;height:28px}
+  .hx-track{position:absolute;left:7px;right:7px;top:12px;height:3px;border-radius:2px;background:var(--color-border-line)}
+  .hx-fill{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--color-fg)}
+  .hx-slider input{position:absolute;inset:0;width:100%;height:28px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+  .hx-slider input::-webkit-slider-runnable-track{background:none;height:28px}
+  .hx-slider input::-moz-range-track{background:none}
+  .hx-slider input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:14px;height:14px;margin-top:7px;border-radius:50%;background:var(--color-bg);border:2px solid var(--color-fg);cursor:grab}
+  .hx-slider input::-moz-range-thumb{pointer-events:auto;width:10px;height:10px;border-radius:50%;background:var(--color-bg);border:2px solid var(--color-fg);cursor:grab}
+  .hx-slider input:focus-visible::-webkit-slider-thumb{outline:3px solid color-mix(in srgb,var(--color-fg) 35%,transparent);outline-offset:2px}
+  .hx-slider input:focus-visible::-moz-range-thumb{outline:3px solid color-mix(in srgb,var(--color-fg) 35%,transparent);outline-offset:2px}
+  .hx-presets{display:flex;flex-wrap:wrap;gap:4px}
+  .hx-presets button{font:inherit;font-size:12px;height:24px;padding:0 9px;border-radius:4px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);cursor:pointer}
+  .hx-presets button[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+  .hx-toggle{display:inline-flex;justify-self:start;border:1px solid var(--color-border-line);border-radius:5px;padding:2px;gap:2px}
+  .hx-tlbl{font-size:12px;color:var(--color-fg-muted);margin-right:-4px}
+  .hx-com{font:inherit;font-size:12px;height:22px;padding:0 9px;border:0;border-radius:3px;background:transparent;color:var(--color-fg-muted);cursor:pointer}
+  .hx-com[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg)}
+  .hx-com:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+  .hx-presets button:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+  </style>
+  <section class="hx-range" id="rango-fechas">
+    <div class="hx-toolbar">
+      <div class="hx-presets" data-draw="presets" data-source="todas velas"></div>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <div class="hx-toggle" role="group" aria-label="Operaciones del día">
+        <button type="button" class="hx-com hx-dia" data-p="todas" aria-pressed="true">Todas</button>
+        <button type="button" class="hx-com hx-dia" data-p="primera" aria-pressed="false">1ª operación</button>
+      </div>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-tlbl">Estrategia:</span>
+      <div class="hx-toggle" role="group" aria-label="Estrategia">
+        <button type="button" class="hx-com hx-estr" data-e="" aria-pressed="true">Todas</button>
+        <button type="button" class="hx-com hx-estr" data-e="dentro" aria-pressed="false">Dentro</button>
+        <button type="button" class="hx-com hx-estr" data-e="fuera" aria-pressed="false">Fuera</button>
+      </div>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-tlbl">Comisiones:</span>
+      <div class="hx-toggle" role="group" aria-label="Comisiones">
+        <button type="button" class="hx-com" data-modo="con" aria-pressed="true">Sí</button>
+        <button type="button" class="hx-com" data-modo="sin" aria-pressed="false">No</button>
+      </div>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <label class="hx-field" for="sim-importe"><span>Importe simulado</span>
+        <input id="sim-importe" type="number" inputmode="decimal" min="1" step="100" placeholder="Real" aria-describedby="sim-ayuda">
+        <span>USD</span>
+      </label>
+    </div>
+    <div class="hx-slide-row">
+      <div class="hx-dates" data-draw="r-fechas">—</div>
+      <div data-draw="slider" class="hx-slider dash-skeleton" data-source="todas"></div>
+    </div>
+    <div class="hx-filas">
+    <div class="hx-toolbar hx-fila" id="fila-real" data-fila="real">
+      <button type="button" class="hx-sel" data-fila="real" aria-pressed="true" aria-label="Activar la ejecución real"></button>
+      <span class="hx-lbl hx-lbl-real">Ejecución real</span>
+    </div>
+    <div class="hx-toolbar hx-fila" id="fila-simple" data-fila="simple">
+      <button type="button" class="hx-sel" data-fila="simple" aria-pressed="false" aria-label="Activar la ejecución simulada TP/SL simple"></button>
+      <span class="hx-lbl">Ejecución simulada TP/SL simple</span>
+      <div class="hx-toggle" role="group" aria-label="Unidad de TP y SL (simple)">
+        <button type="button" class="hx-com hx-unidad" data-k="unidad" data-u="pct" aria-pressed="true">%</button>
+        <button type="button" class="hx-com hx-unidad" data-k="unidad" data-u="usd" aria-pressed="false">$</button>
+      </div>
+      <button type="button" class="hx-com hx-opt" id="tpsl-optimizar" title="Busca el TP y el SL que más P&amp;L habrían dado en el periodo elegido">Optimizar</button>
+      <label class="hx-field" for="tp-in"><span>TP</span><input id="tp-in" class="hx-sm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+      <label class="hx-field" for="sl-in"><span>SL</span><input id="sl-in" class="hx-sm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+      <label class="hx-field hx-col-tiempo" for="tmax-in"><span>Tiempo máx.</span><input id="tmax-in" class="hx-sm" type="number" inputmode="numeric" min="1" step="1" placeholder="—"><span>minutos</span></label>
+    </div>
+    <div class="hx-toolbar hx-fila" id="fila-escalones" data-fila="esc">
+      <button type="button" class="hx-sel" data-fila="esc" aria-pressed="false" aria-label="Activar la ejecución simulada TP/SL escalones"></button>
+      <span class="hx-lbl">Ejecución simulada TP/SL escalones</span>
+      <div class="hx-toggle" role="group" aria-label="Unidad de TP y SL (escalones)">
+        <button type="button" class="hx-com hx-unidad" data-k="unidad_e" data-u="pct" aria-pressed="true">%</button>
+        <button type="button" class="hx-com hx-unidad" data-k="unidad_e" data-u="usd" aria-pressed="false">$</button>
+      </div>
+      <button type="button" class="hx-com hx-opt" id="tpsl-optimizar-esc" title="Busca el TP, SL, escalón y «SL tras» que más P&amp;L habrían dado en el periodo elegido">Optimizar</button>
+      <label class="hx-field" for="tpe-in"><span>TP</span><input id="tpe-in" class="hx-sm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+      <label class="hx-field" for="sle-in"><span>SL</span><input id="sle-in" class="hx-sm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+      <label class="hx-field" for="paso-in"><span>Escalón</span><input id="paso-in" class="hx-sm" type="number" inputmode="decimal" min="0" step="0.1" placeholder="—"></label>
+      <label class="hx-field" for="retraso-in" title="Con 1, el SL sube con cada escalón; con 2, no sube en el primero y empieza a subir en el segundo; etc."><span>SL tras</span><input id="retraso-in" class="hx-sm hx-xs" type="number" inputmode="numeric" min="1" step="1" placeholder="1"><span>esc.</span></label>
+      <label class="hx-field" for="tmaxe-in"><span>Tiempo máx.</span><input id="tmaxe-in" class="hx-sm" type="number" inputmode="numeric" min="1" step="1" placeholder="—"><span>minutos</span></label>
+    </div>
+    </div>
+    <p class="hx-note hx-optres" data-draw="opt-res"></p>
+    <p class="hx-note" id="sim-ayuda" data-draw="sim-ayuda">—</p>
+  </section>
+
+  <style>
+  .hx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--color-border-line);border-bottom:1px solid var(--color-border-line)}
+  .hx-kpi{padding:12px 14px;border-left:1px solid var(--color-border-line)}
+  .hx-kpi:first-child{border-left:0;padding-left:0}
+  .hx-kpi p{margin:0;color:var(--color-fg-muted);font-size:12px}
+  .hx-kpi strong{display:block;margin-top:4px;font-family:var(--hx-mono);font-weight:500;font-size:20px;min-height:1.2em}
+  @media (max-width:600px){.hx-kpi{border-left:0;padding-left:0}}
+  </style>
+  <section class="hx-kpis" id="resumen" data-embeddable>
+    <div class="hx-kpi" id="kpi-pl"><p data-draw="k-pl-label">—</p><strong data-draw="k-pl" class="dash-skeleton" data-source="resumen" data-field="pl_realizado" data-row="0">—</strong></div>
+    <div class="hx-kpi" id="kpi-ops"><p data-draw="k-ops-label">—</p><strong data-draw="k-ops" class="dash-skeleton" data-source="resumen" data-field="operaciones" data-row="0">—</strong></div>
+    <div class="hx-kpi" id="kpi-acierto"><p>Cierres ganadores</p><strong data-draw="k-acierto" class="dash-skeleton" data-source="resumen" data-field="acierto" data-row="0">—</strong></div>
+    <div class="hx-kpi" id="kpi-com"><p data-draw="k-com-label">—</p><strong data-draw="k-com" class="dash-skeleton" data-source="resumen" data-field="comisiones" data-row="0">—</strong></div>
+  </section>
+
+  <style>
+  .hx-card{display:grid;gap:var(--cds-gap-md)}
+  .hx-card h2{margin:0;font-size:13px;font-weight:600}
+  .hx-sub{margin:2px 0 0;color:var(--color-fg-muted);font-size:12px}
+  .hx-chart{position:relative;min-height:280px}
+  .hx-chart svg{display:block;width:100%}
+  .hx-chart .tick text{fill:var(--cds-text-secondary);font-size:11px;font-family:var(--hx-mono)}
+  .hx-chart .domain,.hx-chart .tick line{stroke:var(--cds-chart-axis)}
+  .hx-chart .grid line{stroke:var(--cds-chart-grid)}
+  .hx-tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 8px;font-size:11px;white-space:nowrap;font-family:var(--hx-mono)}
+  .hx-tip span{color:var(--cds-text-secondary)}
+  </style>
+  <section class="hx-card" id="curva-pl" data-embeddable>
+    <div>
+      <h2>P&amp;L acumulado</h2>
+      <p class="hx-sub" data-draw="c-sub">—</p>
+    </div>
+    <div class="hx-chart dash-skeleton" data-draw="curva" data-source="curva"></div>
+  </section>
+
+
+  <section class="hx-card" id="operaciones-completas" data-embeddable>
+    <div>
+      <h2>Operaciones completas</h2>
+      <p class="hx-sub">De la apertura al cierre de cada posición, emparejando compras y ventas por orden de llegada (FIFO) en cada símbolo.</p>
+    </div>
+    <div class="hx-scroll">
+      <table class="hx-t" data-source="ciclos" data-row-key="id">
+        <thead><tr>
+          <th data-field="cierre">Cierre</th>
+          <th data-field="symbol">Símbolo</th>
+          <th data-field="lado">Lado</th>
+          <th data-field="importe" class="n"><span data-draw="h-importe">—</span></th>
+          <th data-field="comisiones" class="n"><span data-draw="h-com">—</span></th>
+          <th data-field="comisiones_pct" class="n">% com.</th>
+          <th data-field="rendimiento" class="n"><span data-draw="h-rend">—</span></th>
+          <th data-field="pl" class="n"><span data-draw="h-pl">—</span></th>
+          <th class="n">Nivel</th>
+          <th title="Fuera de estrategia">Fuera estr.</th>
+          <th data-field="motivo" data-source="tpsl" class="hx-coltp">Salida TP/SL</th>
+          <th data-field="pl" data-source="tpsl" class="n hx-coltp"><span data-draw="h-pltp">—</span></th>
+          <th class="hx-colinc">Incluir</th>
+        </tr></thead>
+        <tbody data-draw="ciclos-filas" class="dash-skeleton"></tbody>
+      </table>
+    </div>
+    <div data-draw="ciclos-mas"></div>
+  </section>
+
+  <style>
+  .hx-bar{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);align-items:center;justify-content:space-between}
+  .hx-scroll{overflow-x:auto;min-height:120px}
+  .hx-t{width:100%;border-collapse:collapse;font-size:12px}
+  .hx-t td.n,.hx-t td:first-child{font-family:var(--hx-mono);font-size:12px}
+  .hx-t th{text-align:left;font-weight:500;color:var(--color-fg-muted);font-size:11px;padding:6px 8px;border-bottom:1px solid var(--color-fg);white-space:nowrap}
+  .hx-t td{padding:5px 8px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+  .hx-t tbody tr:hover td{background:color-mix(in srgb,var(--color-fg) 5%,transparent)}
+  .hx-t .n{text-align:right}
+  .hx-t td.hx-muted{color:var(--color-fg-muted)}
+  .hx-t td.hx-inc{text-align:right;width:1%}
+  .hx-incl{width:14px;height:14px;padding:0;border-radius:50%;border:1.5px solid var(--color-fg-muted);background:transparent;cursor:pointer;vertical-align:middle}
+  .hx-incl[aria-pressed=true]{border-color:#f5c26b;background:radial-gradient(circle,#f5c26b 0 40%,transparent 46%)}
+  .hx-incl:focus-visible{outline:2px solid #f5c26b;outline-offset:2px}
+  .hx-t tr.hx-excl > td:not(.hx-inc){color:var(--color-fg-muted)!important;opacity:.45}
+  .hx-t tr.hx-excl > td *:not(.hx-incl){color:var(--color-fg-muted)!important}
+  .hx-exp{cursor:pointer}
+  .hx-exp td:first-child::before{content:'▸';display:inline-block;width:12px;color:var(--color-fg-muted);font-family:var(--hx-sans)}
+  .hx-exp[aria-expanded=true] td:first-child::before{content:'▾'}
+  .hx-exp:focus-visible{outline:2px solid var(--color-fg);outline-offset:-2px}
+  .hx-exp[aria-expanded=true] td{background:color-mix(in srgb,var(--color-fg) 6%,transparent)}
+  .hx-det td{white-space:normal;padding:10px 8px 14px 20px;background:color-mix(in srgb,var(--color-fg) 3%,transparent)}
+  .hx-det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px;margin-bottom:12px}
+  .hx-det-grid h3{grid-column:1/-1;margin:4px 0 0;font-size:11px;font-weight:600;color:var(--color-fg-muted)}
+  .hx-det-grid div{display:grid;gap:2px}
+  .hx-det-grid span{color:var(--color-fg-muted);font-size:11px}
+  .hx-det-grid b{font-family:var(--hx-mono);font-weight:500;font-size:12px}
+  .hx-velas{margin:6px 0 12px;width:100%}
+  .hx-velas-marco{position:relative}
+  .hx-menu{position:absolute;z-index:5;min-width:180px;display:grid;padding:4px;border-radius:10px;border:1px solid var(--color-border-line);background:var(--surface,#0e1217);box-shadow:0 8px 24px rgb(0 0 0 / .45)}
+  .hx-menu[hidden]{display:none}
+  .hx-menu button{all:unset;cursor:pointer;padding:6px 10px;border-radius:6px;font-size:12.5px;color:var(--color-fg)}
+  .hx-menu button:hover,.hx-menu button:focus-visible{background:rgb(255 176 0 / .15)}
+  .hx-velas-marco{width:100%;border:1px solid color-mix(in srgb,var(--color-fg-muted) 55%,transparent);border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--color-bg) 70%,transparent);touch-action:none;user-select:none}
+  .hx-velas-marco svg{display:block;width:100%}
+  .hx-vaxis .domain,.hx-vaxis .tick line{stroke:var(--color-fg-muted)}
+  .hx-vaxis .tick text{fill:var(--color-fg-muted);font-size:10.5px}
+  .hx-vgrid line{stroke:var(--color-border-line);stroke-opacity:.6}
+  .hx-vtitulo{fill:var(--color-fg-muted);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  .hx-cruz{stroke:var(--color-fg-muted);stroke-dasharray:3 3}
+  .hx-etq{fill:var(--color-fg)}
+  .hx-etqt{fill:var(--color-bg);font-size:10.5px;font-weight:600}
+  .hx-ohlc{fill:var(--color-fg-muted);font-size:11px;font-weight:600}
+  .hx-velas-ayuda{font-size:11px;margin-top:2px}
+  .hx-ind{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 6px;font-size:12px;font-weight:600}
+  .hx-ind label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .hx-ind input[type=checkbox]{accent-color:#ffb000;width:15px;height:15px;margin:0}
+  .hx-ind input[type=checkbox]:disabled + span{opacity:.5}
+  .hx-ind-niv{width:76px !important}
+  .hx-ind-nivlbl{margin-left:6px}
+  .hx-ind-n{width:48px;height:22px;padding:0 6px;border-radius:8px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);font:inherit}
+  .hx-vsep{stroke:var(--color-border-line)}
+  .hx-st-muestra{display:inline-block;width:18px;height:0;border-top-color:var(--color-fg);border-top-style:solid;opacity:.8}
+  .hx-vborde{stroke:var(--color-fg-muted)}
+  .hx-vluz{fill:var(--color-fg-muted);font-size:8.5px}
+  .hx-vpanel{fill:var(--color-fg-muted);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  .hx-vtxt{font-size:10px;font-family:var(--hx-mono)}
+  .hx-det .hx-t{font-size:11px}
+  .hx-det .hx-t td,.hx-det .hx-t th{padding:3px 6px}
+  .hx-side{font-size:12px;font-weight:500}
+  .hx-msg{color:var(--color-fg-muted);padding:var(--cds-pad-md) 0}
+  .hx-more{font:inherit;font-size:12px;height:28px;padding:0 12px;border-radius:4px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);cursor:pointer;justify-self:center}
+  </style>
+  <section class="hx-card" id="historial" data-embeddable>
+    <div class="hx-bar">
+      <h2>Operaciones</h2>
+      <select class="dash-select" data-draw="filtro" aria-label="Filtrar por símbolo" data-source="todas"></select>
+    </div>
+    <div class="hx-scroll">
+      <table class="hx-t" data-source="todas" data-row-key="id">
+        <thead><tr>
+          <th data-field="time">Fecha</th>
+          <th data-field="symbol">Símbolo</th>
+          <th data-field="side">Lado</th>
+          <th data-field="quantity" class="n">Cantidad</th>
+          <th data-field="price" class="n">Precio</th>
+          <th data-field="realized_pl" class="n">P&amp;L realizado</th>
+          <th data-field="commission" class="n">Comisión</th>
+          <th data-field="commission_pct" class="n">% com.</th>
+        </tr></thead>
+        <tbody data-draw="filas" class="dash-skeleton"></tbody>
+      </table>
+    </div>
+    <div data-draw="mas"></div>
+  </section>
+</div>
+
+<style>
+/* Grafismo "Híbrido C · cámara térmica acero" (gym_tracker): oscuro por defecto, claro = visión diurna */
+.hx{
+  --paper:#05070a; --surface:#0e1217;
+  --color-fg:#eef2f4; --color-fg-muted:#8e9aa3; --color-bg:#05070a;
+  --color-border-line:rgb(238 242 244 / 0.14); --color-panel:rgb(7 9 12 / 0.58); --hx-flat:rgb(14 18 23 / 0.82);
+  --color-ok:#34c77b; --color-bad:#ff5a36; --signal:#ffb000; --signal-2:#ffc53d; --signal-text:#ffb000; --on-signal:#1a1100; --cold:#8fa3b3;
+  --blob-a:#8a949d; --blob-b:#2a3138; --blob-c:#d9e0e4; --blob-d:#4a5560; --blob-op:.85;
+  --cds-chart-grid:rgb(238 242 244 / 0.08); --cds-chart-axis:rgb(238 242 244 / 0.18); --cds-chart-reference:rgb(238 242 244 / 0.35);
+  --cds-text-secondary:#8e9aa3; --cds-surface-popover:rgb(14 18 23 / 0.92); --cds-border:rgb(238 242 244 / 0.18);
+  --hx-sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --hx-display:'Unbounded','Instrument Sans',sans-serif;
+  --hx-mono:var(--hx-sans);
+  position:relative; isolation:isolate; overflow:hidden;
+  background:var(--paper); color:var(--color-fg); border-radius:28px; padding:clamp(16px,3vw,32px);
+  font-family:var(--hx-sans); font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
+:root[data-theme=light] .hx{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
+
+/* Fondo vivo: manchas de acero y una de ámbar */
+.hx .hx-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.hx .hx-bg i{position:absolute;border-radius:50%;filter:blur(48px);opacity:var(--blob-op)}
+.hx .hx-bg i:nth-child(1){width:520px;height:520px;left:-160px;top:40px;background:radial-gradient(circle,var(--blob-a),var(--blob-b) 60%,transparent 72%);animation:hx-b1 22s ease-in-out infinite alternate}
+.hx .hx-bg i:nth-child(2){width:440px;height:440px;right:-140px;top:520px;background:radial-gradient(circle,var(--blob-c),var(--blob-d) 55%,transparent 72%);opacity:.4;animation:hx-b2 26s ease-in-out infinite alternate}
+.hx .hx-bg i:nth-child(3){width:600px;height:600px;left:20%;bottom:-260px;background:radial-gradient(circle,var(--blob-d),var(--blob-b) 60%,transparent 74%);animation:hx-b3 30s ease-in-out infinite alternate}
+.hx .hx-bg i:nth-child(4){width:240px;height:240px;right:10%;top:60px;background:radial-gradient(circle,#ffb000,transparent 70%);opacity:.45;animation:hx-b4 17s ease-in-out infinite alternate}
+@keyframes hx-b1{to{transform:translate3d(220px,300px,0) scale(1.25)}}
+@keyframes hx-b2{to{transform:translate3d(-260px,-220px,0) scale(.8)}}
+@keyframes hx-b3{to{transform:translate3d(260px,-160px,0) scale(1.2)}}
+@keyframes hx-b4{to{transform:translate3d(-320px,480px,0) scale(1.5)}}
+
+/* Títulos: Unbounded con degradado de calor */
+.hx .hx-eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--signal-text)}
+.hx .hx-h{font-family:var(--hx-display);font-weight:800;letter-spacing:-.03em;line-height:1;font-size:clamp(28px,5.5vw,52px);text-transform:uppercase;
+  background:linear-gradient(100deg,var(--color-fg-muted),var(--color-fg),#ffb000,#ffe08a,#ffb000,var(--color-fg),var(--color-fg-muted));background-size:300% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:hx-heat 9s linear infinite;padding-bottom:2px}
+@keyframes hx-heat{to{background-position:300% 0}}
+.hx .hx-lead{color:var(--color-fg-muted);font-size:14px}
+.hx .hx-lead b{font-family:var(--hx-sans);font-size:14px;font-weight:600;color:var(--color-fg)}
+.hx .hx-card h2,.hx .hx-lbl{font-family:var(--hx-display);font-weight:700;font-size:14px;letter-spacing:-.01em}
+
+/* Cristal */
+.hx .hx-range,.hx .hx-card,.hx .hx-kpis{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:20px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.hx .hx-range,.hx .hx-card{padding:16px 18px}
+.hx .hx-kpis{padding:4px 6px}
+.hx .hx-kpi{border-left:1px solid var(--color-border-line)}
+.hx .hx-kpi:first-child{border-left:0;padding-left:14px}
+.hx .hx-kpi p{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--color-fg-muted)}
+.hx .hx-kpi strong{font-family:var(--hx-display);font-weight:700;font-size:clamp(18px,2.4vw,24px);letter-spacing:-.02em}
+@media (max-width:600px){.hx .hx-kpi{border-left:0;padding-left:14px}}
+
+/* Pastillas */
+.hx .hx-presets button,.hx .hx-com,.hx .hx-more{border-radius:999px;border:1px solid var(--color-border-line);background:rgb(238 242 244 / 0.05);color:var(--color-fg);font-family:var(--hx-sans);font-weight:600;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+.hx .hx-toggle{border-radius:999px;border:1px solid var(--color-border-line);background:var(--color-panel);padding:2px}
+.hx .hx-toggle .hx-com{border:0;background:transparent;color:var(--color-fg-muted)}
+.hx .hx-presets button:hover,.hx .hx-com:hover,.hx .hx-more:hover{transform:scale(1.03)}
+.hx .hx-presets button:active,.hx .hx-com:active,.hx .hx-more:active{transform:scale(.96)}
+.hx .hx-presets button[aria-pressed=true],.hx .hx-com[aria-pressed=true]{background:linear-gradient(120deg,#ffb000,#ffc53d);color:#1a1100;border-color:transparent;box-shadow:0 0 18px rgb(255 176 0 / 0.45)}
+.hx .hx-quitar{color:var(--color-bad)}
+.hx .hx-sel{width:18px;height:18px;flex:none;padding:0;border-radius:50%;border:2px solid var(--color-fg-muted);background:transparent;cursor:pointer;transition:box-shadow .2s}
+.hx .hx-sel[aria-pressed=true]{border-color:var(--signal);background:radial-gradient(circle,#ffb000 0 42%,transparent 48%);box-shadow:0 0 10px rgb(255 176 0 / 0.5)}
+.hx .hx-fila{padding:4px 0}
+.hx .hx-fila .hx-lbl{white-space:nowrap}
+.hx .hx-filas{display:grid;gap:6px}
+@media (min-width:1000px){
+  .hx .hx-filas{grid-template-columns:repeat(9,max-content);column-gap:12px;row-gap:12px;align-items:center;justify-items:start}
+  .hx .hx-filas .hx-fila{display:contents}
+  .hx .hx-filas .hx-col-tiempo{grid-column:9}
+  .hx .hx-filas .hx-lbl-real{grid-column:2 / -1}
+}
+.hx .hx-fila + .hx-fila{border-top:1px solid var(--color-border-line);padding-top:10px}
+.hx .hx-fila.hx-inactiva > :not(.hx-sel){opacity:.5}
+.hx .hx-opt{color:var(--signal-text);border-color:var(--signal)!important}
+.hx .hx-opt[disabled]{opacity:.5;cursor:progress}
+.hx .hx-optres b{color:var(--signal-text);font-weight:600}
+.hx .hx-optres:empty{display:none}
+.hx .hx-range .hx-note{max-width:none;width:100%}
+.hx #sim-ayuda:empty{display:none}
+.hx :focus-visible{outline:2px solid var(--signal)!important;outline-offset:2px}
+.hx .hx-field input{border-radius:10px;border:1px solid var(--color-border-line);background:rgb(238 242 244 / 0.05);font-family:var(--hx-sans);font-weight:600}
+.hx .hx-field input:focus{border-color:var(--signal);outline:none}
+.hx .hx-field input:not(:placeholder-shown){border-color:var(--signal)}
+.hx .dash-select{border-radius:999px}
+
+/* Slider con barra de calor */
+.hx .hx-track{background:var(--color-border-line);height:6px;top:11px;border-radius:99px}
+.hx .hx-fill{background:linear-gradient(90deg,#2a3138,#7b8791,#e6ebee,#ffb000);border-radius:99px}
+.hx .hx-slider input::-webkit-slider-thumb{background:#ffb000;border:2px solid #1a1100;box-shadow:0 0 12px rgb(255 176 0 / 0.6)}
+.hx .hx-slider input::-moz-range-thumb{background:#ffb000;border:2px solid #1a1100;box-shadow:0 0 12px rgb(255 176 0 / 0.6)}
+.hx .hx-dates b{font-family:var(--hx-display);font-weight:700;font-size:12px}
+.hx .hx-dates span{color:var(--signal-text)}
+
+/* Tablas */
+.hx .hx-t td.n,.hx .hx-t td:first-child{font-family:var(--hx-sans)}
+.hx .hx-t th{border-bottom:1px solid var(--color-border-line);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.hx .hx-t tbody tr:hover td{background:rgb(255 176 0 / 0.06)}
+.hx .hx-exp[aria-expanded=true] td{background:rgb(255 176 0 / 0.08)}
+.hx .hx-exp td:first-child::before{color:var(--signal-text)}
+.hx .hx-det td{background:var(--hx-flat)}
+.hx .hx-det-grid h3{font-family:var(--hx-display);font-weight:700;font-size:12px;letter-spacing:0;color:var(--signal-text);text-transform:none}
+.hx .hx-det-grid span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.hx .hx-det-grid b{font-family:var(--hx-sans);font-weight:600;font-size:13px}
+.hx .hx-tip{border-radius:12px;backdrop-filter:blur(10px)}
+.hx .hx-chart .tick text,.hx .hx-velas .tick text{font-family:var(--hx-sans)}
+.hx .hx-vtxt{font-family:var(--hx-sans);font-weight:600}
+
+@media (prefers-reduced-motion: reduce){.hx .hx-bg i,.hx .hx-h{animation:none!important}.hx .hx-presets button,.hx .hx-com,.hx .hx-more{transition:none!important}}
+</style>
+
+<script>
+{
+  dash.calc('todas', {
+    inputs: ['ibkr_archivo'],
+    title: 'Historial de operaciones',
+    description: 'Tu historial de operaciones reales guardado (lo actualiza Claude desde IBKR), de la más reciente a la más antigua. "dia" es la fecha en hora de Madrid.',
+    fn: (archivo) => {
+      const r2 = (v) => Math.round((+v || 0) * 100) / 100;
+      const dia = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'});
+      const out = new Map();
+      for (const t of archivo || []) {
+        out.set('R-' + t.trade_id, {id: 'R-' + t.trade_id, time: t.trade_time, dia: dia.format(new Date(t.trade_time)), symbol: t.symbol, side: String(t.side).toLowerCase(),
+          quantity: +t.size, price: +t.price, realized_pl: r2(t.realized_pnl), commission: r2(t.commission),
+          commission_pct: (+t.size * +t.price) ? Math.round(+t.commission / (+t.size * +t.price) * 100000) / 1000 : 0});
+      }
+      return [...out.values()].sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+    }
+  });
+
+
+  dash.calc('tpsl', {
+    inputs: ['ciclos', 'velas'],
+    title: 'Ejecución simulada TP/SL (simple o escalones)',
+    description: 'Para cada operación completa con velas de 1 minuto: entra al precio medio real de entrada, ignora la salida real y recorre las velas desde la siguiente a la de entrada. Sale en el stop loss o el take profit (en % del precio de entrada o en $ de P&L de la operación); si una vela toca los dos, cuenta el stop loss; si la vela abre más allá del nivel, sale a su apertura. En modo escalones, en cada vela se mira primero el SL vigente; después, cada escalón que el máximo (o mínimo, en cortos) de la vela alcanza sube el TP un escalón y el SL también, salvo en los primeros si «SL tras» es mayor que 1 (con 2, el SL empieza a subir en el segundo escalón), porque el precio pasa por el escalón antes de llegar al TP; luego se mira el TP ya subido. El SL subido vale desde la vela siguiente. Si no salta ninguno, sale al abrir la vela del tiempo máximo o al cierre de la sesión. Acciones = las reales o las del importe simulado. Comisiones: tarifa Fixed de IBKR en la entrada y en la salida (0,005 $/acción, mínimo 1 $, máximo 1 % por orden).',
+    fn: (ciclos, velas) => {
+      const p = dash.params();
+      const cfg = p.modo === 'esc' ? {tp: p.tp_e, sl: p.sl_e, tmax: p.tmax_e, unidad: p.unidad_e, paso: p.paso, retraso: p.retraso}
+        : p.modo === 'simple' ? {tp: p.tp, sl: p.sl, tmax: p.tmax, unidad: p.unidad} : null;
+      if (!cfg) return [];
+      const tp = +cfg.tp > 0 ? +cfg.tp : null, sl = +cfg.sl > 0 ? +cfg.sl : null, tmax = +cfg.tmax > 0 ? +cfg.tmax : null;
+      if (!tp && !sl && !tmax) return [];
+      const enUsd = cfg.unidad === 'usd';
+      const paso = +cfg.paso > 0 ? +cfg.paso : null;
+      const retraso = Math.max(1, Math.round(+cfg.retraso || 1));
+      const dias = (velas && velas.dias) || {};
+      const fNY = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'});
+      const fMad = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'});
+      const com = (q, px) => Math.min(Math.max(1, 0.005 * q), 0.01 * q * px);
+      const r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 10000) / 10000;
+      const out = [];
+      const excl = new Set(Array.isArray(p.excl) ? p.excl : []);
+      for (const c of ciclos) {
+        if (excl.has(c.id)) continue;
+        const v = dias[c.symbol + '|' + fNY.format(new Date(c.abre))];
+        if (!v || !v.t.length) continue;
+        const dir = c.lado === 'Largo' ? 1 : -1;
+        const e = c.precio_entrada;
+        const q = c.acciones_simuladas || c.acciones;
+        const te = Date.parse(c.abre) / 1000;
+        let i0 = -1; for (let j = 0; j < v.t.length; j++) { if (v.t[j] <= te) i0 = j; else break; }
+        const tpIni = tp ? e + dir * (enUsd ? tp / q : e * tp / 100) : null;
+        const slIni = sl ? e - dir * (enUsd ? sl / q : e * sl / 100) : null;
+        let tpP = tpIni, slP = slIni, escalones = 0;
+        const pasoD = paso ? (enUsd ? paso / q : e * paso / 100) : null;
+        let gatillo = pasoD ? e + dir * pasoD : null;
+        const niveles = pasoD ? [[te, tpIni, slIni]] : null;
+        if (niveles) niveles.ultimo = 0;
+        const limite = tmax ? te + tmax * 60 : Infinity;
+        let px = null, ts = null, motivo = null;
+        for (let j = i0 + 1; j < v.t.length; j++) {
+          const o = v.o[j], h = v.h[j], l = v.l[j];
+          if (v.t[j] >= limite) { px = o; ts = v.t[j]; motivo = 'Tiempo'; break; }
+          const slHit = slP != null && (dir > 0 ? l <= slP : h >= slP);
+          if (slHit) { px = dir > 0 ? Math.min(o, slP) : Math.max(o, slP); ts = v.t[j]; motivo = 'SL'; break; }
+          if (pasoD) {
+            // Escalones: el precio cruza cada escalón antes de llegar al TP, así que sube TP y SL dentro de la misma vela.
+            const extremo = dir > 0 ? h : l;
+            while ((dir > 0 ? extremo >= gatillo : extremo <= gatillo) && (tpP == null || (dir > 0 ? gatillo < tpP : gatillo > tpP))) {
+              escalones += 1;
+              if (tpP != null) tpP += dir * pasoD;
+              if (slP != null && escalones >= retraso) slP += dir * pasoD;
+              gatillo += dir * pasoD;
+            }
+            if (niveles && escalones !== niveles.ultimo) { niveles.push([v.t[j], tpP, slP]); niveles.ultimo = escalones; }
+          }
+          const tpHit = tpP != null && (dir > 0 ? h >= tpP : l <= tpP);
+          if (tpHit) { px = dir > 0 ? Math.max(o, tpP) : Math.min(o, tpP); ts = v.t[j]; motivo = 'TP'; break; }
+        }
+        if (px == null) { const k = v.t.length - 1; px = v.c[k]; ts = v.t[k] + 60; motivo = 'Cierre sesión'; }
+        const bruto = (px - e) * dir * q;
+        const cm = com(q, e) + com(q, px);
+        const salida = new Date(ts * 1000).toISOString();
+        out.push({
+          id: c.id, symbol: c.symbol, lado: c.lado, abre: c.abre, dia: fMad.format(new Date(ts * 1000)),
+          entrada: r4(e), salida_t: salida, salida: r4(px), motivo, acciones: r4(q),
+          tp_precio: tpP == null ? null : r4(tpP), sl_precio: slP == null ? null : r4(slP),
+          tp_inicial: tpIni == null ? null : r4(tpIni), sl_inicial: slIni == null ? null : r4(slIni), escalones,
+          niveles: niveles ? niveles.map(([t, a, b]) => [t, a == null ? null : r4(a), b == null ? null : r4(b)]) : null,
+          pl_sin_comisiones: r2(bruto), comisiones: r2(cm), pl_con_comisiones: r2(bruto - cm),
+          pl: p.comisiones === 'sin' ? r2(bruto) : r2(bruto - cm),
+          pl_original: c.pl
+        });
+      }
+      return out;
+    }
+  });
+
+  dash.calc('resumen', {
+    inputs: ['todas', 'ciclos', 'tpsl'],
+    title: 'Resumen del rango',
+    description: 'Dentro del rango de fechas. Sin importe simulado: ejecuciones reales (operaciones = ejecuciones, P&L realizado ya con comisiones, P&L sin comisiones = realizado + comisiones, % de cierres con P&L positivo). Con importe simulado: operaciones completas rehechas con ese importe (P&L y comisiones simulados, % de operaciones con P&L simulado positivo). Con TP/SL: solo las operaciones con velas, con su salida simulada; pl_original_mismas es el P&L de esas mismas operaciones sin TP/SL. Las operaciones completas desactivadas con «Incluir» (y sus ejecuciones) no cuentan.',
+    fn: (todas, ciclosTodos, tpsl) => {
+      const p = dash.params();
+      const {desde, hasta, importe} = p;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      // Operaciones completas que has desactivado con su botón «Incluir»
+      const excl = new Set(Array.isArray(p.excl) ? p.excl : []);
+      const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
+      const fuera = ciclosTodos.filter((c) => excl.has(c.id));
+      const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr) && !enCiclo(t, ciclos));
+      if (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false) {
+        return [{
+          operaciones: tpsl.length,
+          pl_realizado: r2(d3.sum(tpsl, (c) => c.pl_con_comisiones)),
+          pl_sin_comisiones: r2(d3.sum(tpsl, (c) => c.pl_sin_comisiones)),
+          comisiones: r2(d3.sum(tpsl, (c) => c.comisiones)),
+          acierto: tpsl.length ? Math.round(tpsl.filter((c) => c.pl_con_comisiones > 0).length / tpsl.length * 1000) / 10 : 0,
+          pl_original_mismas: r2(d3.sum(tpsl, (c) => c.pl_original))
+        }];
+      }
+      if (+importe > 0) {
+        return [{
+          operaciones: ciclos.length,
+          pl_realizado: r2(d3.sum(ciclos, (c) => c.pl_simulado)),
+          pl_sin_comisiones: r2(d3.sum(ciclos, (c) => c.pl_simulado_sin_comisiones)),
+          comisiones: r2(d3.sum(ciclos, (c) => c.comisiones_simuladas)),
+          acierto: ciclos.length ? Math.round(ciclos.filter((c) => c.pl_simulado > 0).length / ciclos.length * 1000) / 10 : 0
+        }];
+      }
+      const ts = todas.filter((t) => (!desde || t.dia >= desde) && (!hasta || t.dia <= hasta) && !enFuera(t));
+      const cierres = ts.filter((t) => t.realized_pl !== 0);
+      return [{
+        operaciones: ts.length,
+        pl_realizado: r2(d3.sum(ts, (t) => t.realized_pl)),
+        pl_sin_comisiones: r2(d3.sum(ts, (t) => t.realized_pl + t.commission)),
+        comisiones: r2(d3.sum(ts, (t) => t.commission)),
+        acierto: cierres.length ? Math.round(cierres.filter((t) => t.realized_pl > 0).length / cierres.length * 1000) / 10 : 0
+      }];
+    }
+  });
+
+  dash.calc('curva', {
+    inputs: ['todas', 'ciclos', 'tpsl'],
+    title: 'P&L acumulado por día',
+    description: 'Dentro del rango, P&L de cada día y su suma acumulada desde el primer día, con y sin comisiones. Sin importe simulado: ejecuciones reales (sin comisiones = realizado + comisiones de ese día). Con importe simulado: P&L simulado de cada operación completa, el día de su cierre. Con TP/SL: P&L de la salida simulada de las operaciones con velas. Las operaciones completas desactivadas con «Incluir» (y sus ejecuciones) no cuentan.',
+    fn: (todas, ciclosTodos, tpsl) => {
+      const p = dash.params();
+      const {desde, hasta, importe} = p;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const sim = +importe > 0;
+      const excl = new Set(Array.isArray(p.excl) ? p.excl : []);
+      const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
+      const fuera = ciclosTodos.filter((c) => excl.has(c.id));
+      const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr) && !enCiclo(t, ciclos));
+      const base = (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false)
+        ? tpsl.map((c) => ({dia: c.dia, con: c.pl_con_comisiones, sin: c.pl_sin_comisiones}))
+        : sim
+        ? ciclos.map((c) => ({dia: c.dia, con: c.pl_simulado, sin: c.pl_simulado_sin_comisiones}))
+        : todas.filter((t) => (!desde || t.dia >= desde) && (!hasta || t.dia <= hasta) && !enFuera(t)).map((t) => ({dia: t.dia, con: t.realized_pl, sin: t.realized_pl + t.commission}));
+      const porDia = d3.rollups(base, (v) => ({con: d3.sum(v, (x) => x.con), sin: d3.sum(v, (x) => x.sin), n: v.length}), (x) => x.dia).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      let acc = 0, accSin = 0;
+      return porDia.map(([dia, v]) => { acc += v.con; accSin += v.sin; return {dia, pl_dia: r2(v.con), acumulado: r2(acc), pl_dia_sin_comisiones: r2(v.sin), acumulado_sin_comisiones: r2(accSin), operaciones: v.n}; });
+    }
+  });
+
+
+  dash.calc('ciclos', {
+    inputs: ['todas'],
+    title: 'Operaciones completas',
+    description: 'Empareja compras y ventas de cada símbolo por orden de llegada (FIFO) desde que se abre la posición hasta que vuelve a cero, y se queda con las cerradas dentro del rango; con «Estrategia», solo las dentro o fuera de estrategia (fuera_estrategia); con «1ª operación», solo la primera que se abrió cada día (hora de Madrid). Rendimiento bruto = P&L antes de comisiones / importe invertido al abrir. Las columnas importe, comisiones, pl y rendimiento (pl / importe) son las reales o, con importe simulado, las simuladas; pl y rendimiento van con o sin comisiones según el selector. Con importe simulado: P&L simulado = rendimiento × importe, menos dos órdenes (entrada y salida) con la tarifa de IBKR: 0,005 $/acción, mínimo 1 $, máximo 1 % del importe.',
+    fn: (todas) => {
+      const p = dash.params();
+      const imp = +p.importe > 0 ? +p.importe : null;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const ex = [...todas].sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : a.side === b.side ? 0 : a.side === 'buy' ? -1 : 1));
+      const abiertas = new Map(), out = [];
+      for (const t of ex) {
+        const q = t.side === 'buy' ? t.quantity : -t.quantity;
+        let s = abiertas.get(t.symbol);
+        if (!s) { s = {symbol: t.symbol, abre: t.time, lado: q > 0 ? 'Largo' : 'Corto', pos: 0, lots: [], coste: 0, qent: 0, qsal: 0, vsal: 0, bruto: 0, real: 0, com: 0, n: 0}; abiertas.set(t.symbol, s); }
+        s.n += 1;
+        s.real += t.realized_pl; s.com += t.commission;
+        let rem = q;
+        while (Math.abs(rem) > 1e-9 && s.lots.length && Math.sign(s.lots[0].q) !== Math.sign(rem)) {
+          const lot = s.lots[0], m = Math.min(Math.abs(rem), Math.abs(lot.q));
+          s.bruto += (lot.q > 0 ? t.price - lot.p : lot.p - t.price) * m;
+          s.qsal += m; s.vsal += m * t.price;
+          lot.q -= Math.sign(lot.q) * m; rem -= Math.sign(rem) * m;
+          if (Math.abs(lot.q) < 1e-9) s.lots.shift();
+        }
+        if (Math.abs(rem) > 1e-9) { s.lots.push({q: rem, p: t.price}); s.coste += Math.abs(rem) * t.price; s.qent += Math.abs(rem); }
+        s.pos += q;
+        if (Math.abs(s.pos) < 1e-6) {
+          abiertas.delete(t.symbol);
+          if (!s.coste) continue;
+          const rend = s.bruto / s.coste;
+          const fila = {
+            id: t.symbol + '|' + s.abre, cierre: t.time, dia: t.dia, symbol: t.symbol, lado: s.lado,
+            importe_real: r2(s.coste), rendimiento_bruto: Math.round(rend * 10000) / 100,
+            pl_real: r2(s.real), pl_real_sin_comisiones: r2(s.bruto), comisiones_reales: r2(s.com),
+            pl_simulado: null, pl_simulado_sin_comisiones: null, comisiones_simuladas: null,
+            importe: r2(s.coste), comisiones: r2(s.com), pl: null, rendimiento: null,
+            abre: s.abre, ejecuciones: s.n, acciones: Math.round(s.qent * 10000) / 10000,
+            precio_entrada: Math.round(s.coste / s.qent * 10000) / 10000, precio_salida: s.qsal ? Math.round(s.vsal / s.qsal * 10000) / 10000 : null,
+            duracion_min: Math.round((new Date(t.time) - new Date(s.abre)) / 60000),
+            acciones_simuladas: null, comision_orden_simulada: null
+          };
+          if (imp) {
+            const acciones = imp / (s.coste / s.qent);
+            const porOrden = Math.min(Math.max(1, 0.005 * acciones), 0.01 * imp);
+            fila.pl_simulado_sin_comisiones = r2(rend * imp);
+            fila.comisiones_simuladas = r2(2 * porOrden);
+            fila.pl_simulado = r2(rend * imp - 2 * porOrden);
+            fila.acciones_simuladas = Math.round(acciones * 10000) / 10000;
+            fila.comision_orden_simulada = r2(porOrden);
+            fila.importe = imp;
+            fila.comisiones = fila.comisiones_simuladas;
+          }
+          const plSin = imp ? fila.pl_simulado_sin_comisiones : fila.pl_real_sin_comisiones;
+          const plCon = imp ? fila.pl_simulado : fila.pl_real;
+          fila.pl = p.comisiones === 'sin' ? plSin : plCon;
+          fila.rendimiento = Math.round(fila.pl / fila.importe * 10000) / 100;
+          fila.comisiones_pct = Math.round(fila.comisiones / fila.importe * 100000) / 1000;
+          out.push(fila);
+        }
+      }
+      // «Primera operación»: solo la primera operación completa abierta cada día (hora de Madrid)
+      // Estrategia: operaciones marcadas «fuera de estrategia»
+      const fueraEst = new Set(Array.isArray(p.fuera_est) ? p.fuera_est : []);
+      let res = p.estr === 'dentro' ? out.filter((c) => !fueraEst.has(c.id)) : p.estr === 'fuera' ? out.filter((c) => fueraEst.has(c.id)) : out;
+      for (const c of res) c.fuera_estrategia = fueraEst.has(c.id);
+      if (p.primera === 'si') {
+        const fMad = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'});
+        const primeras = new Map();
+        for (const c of res) { const d = fMad.format(new Date(c.abre)); const y = primeras.get(d); if (!y || c.abre < y.abre) primeras.set(d, c); }
+        const ids = new Set([...primeras.values()].map((c) => c.id));
+        res = res.filter((c) => ids.has(c.id));
+      }
+      res = res.filter((c) => (!p.desde || c.dia >= p.desde) && (!p.hasta || c.dia <= p.hasta));
+      return res.sort((a, b) => (a.cierre < b.cierre ? 1 : -1));
+    }
+  });
+
+
+  // Cambia solo los parámetros indicados y conserva el resto (fechas, importe, comisiones, TP/SL…).
+  const setP = (cambios) => { const p = {...dash.params(), ...cambios}; for (const k of Object.keys(p)) if (p[k] === undefined) p[k] = null; dash.setParams(p); };
+  const usd = new Intl.NumberFormat('es-ES', {style: 'currency', currency: 'USD'});
+  const usd0 = new Intl.NumberFormat('es-ES', {style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1});
+  const num = new Intl.NumberFormat('es-ES', {maximumFractionDigits: 4});
+  const pct = new Intl.NumberFormat('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 3});
+  const fechaHora = new Intl.DateTimeFormat('es-ES', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid'});
+  const fechaCorta = new Intl.DateTimeFormat('es-ES', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
+  const fmtDia = (d) => (d ? fechaCorta.format(new Date(d + 'T00:00:00Z')) : '—');
+  const signo = (el, v) => { el.classList.toggle('hx-pos', v > 0); el.classList.toggle('hx-neg', v < 0); };
+  const dias = () => { const t = dash.data('todas'); return t.status === 'ok' && t.data ? [...new Set(t.data.map((r) => r.dia))].sort() : []; };
+  const rango = () => { const d = dias(), p = dash.params(); return {desde: p.desde || d[0] || '', hasta: p.hasta || d[d.length - 1] || ''}; };
+  const sinCom = () => dash.params().comisiones === 'sin';
+  window.hxFiltro = window.hxFiltro || '';
+  window.hxMostrar = window.hxMostrar || 300;
+
+  const kpi = (name, field, fmt, colored) => dash.draw(name, (el) => {
+    const r = dash.data('resumen');
+    if (r.status !== 'loading') el.classList.remove('dash-skeleton');
+    const row = r.status === 'ok' && r.data ? r.data[0] : null;
+    if (!row) { el.textContent = '—'; el.classList.remove('hx-pos', 'hx-neg'); return; }
+    el.textContent = fmt(row[field]);
+    if (colored) signo(el, row[field]);
+  });
+  kpi('l-ops', 'operaciones', (v) => num.format(v));
+  const kpiPl = (name) => dash.draw(name, (el) => {
+    const r = dash.data('resumen');
+    if (r.status !== 'loading') el.classList.remove('dash-skeleton');
+    const field = sinCom() ? 'pl_sin_comisiones' : 'pl_realizado';
+    el.dataset.field = field;
+    const row = r.status === 'ok' && r.data ? r.data[0] : null;
+    if (!row) { el.textContent = '—'; el.classList.remove('hx-pos', 'hx-neg'); return; }
+    el.textContent = usd.format(row[field]);
+    signo(el, row[field]);
+  });
+  kpiPl('l-pl');
+  kpiPl('k-pl');
+  dash.draw('l-modo', (el) => { el.textContent = (tpslOn() || importe() ? 'simulado' : 'realizado') + (sinCom() ? ' sin comisiones' : ''); });
+  dash.draw('k-pl-label', (el) => { el.textContent = (tpslOn() ? 'P&L con TP/SL' : importe() ? 'P&L simulado' : 'P&L realizado') + (sinCom() ? ' sin comisiones' : ''); });
+  dash.draw('c-sub', (el) => { const i = importe(); el.textContent = tpslOn() ? `${nombreSim()} (${tpslTxt()}) en las operaciones con velas de 1 minuto${i ? ', con ' + usd.format(i) + ' por operación' : ', con sus acciones reales'}${sinCom() ? ', sin comisiones' : ', con comisiones simuladas'}.` : i ? `P&L simulado con ${usd.format(i)} por operación, sumado el día de cierre de cada una${sinCom() ? ', sin comisiones' : ', con comisiones simuladas'}.` : (sinCom() ? 'Suma día a día del P&L realizado más las comisiones pagadas, dentro del rango elegido.' : 'Suma día a día del P&L realizado, ya descontadas las comisiones, dentro del rango elegido.'); });
+  dash.onData(() => {
+    for (const b of document.querySelectorAll('.hx-com[data-modo]')) b.setAttribute('aria-pressed', String((b.dataset.modo === 'sin') === sinCom()));
+  });
+  for (const b of document.querySelectorAll('.hx-com[data-modo]')) {
+    b.addEventListener('click', () => setP({comisiones: b.dataset.modo === 'sin' ? 'sin' : null}));
+  }
+  kpi('k-ops', 'operaciones', (v) => num.format(v));
+  kpi('k-acierto', 'acierto', (v) => num.format(v) + ' %');
+  kpi('k-com', 'comisiones', (v) => usd.format(v));
+
+  dash.draw('l-desde', (el) => { el.textContent = fmtDia(rango().desde); });
+  dash.draw('l-hasta', (el) => { el.textContent = fmtDia(rango().hasta); });
+  dash.draw('r-fechas', (el) => {
+    const r = rango();
+    const a = document.createElement('b'); a.textContent = fmtDia(r.desde);
+    const s = document.createElement('span'); s.textContent = '→';
+    const b = document.createElement('b'); b.textContent = fmtDia(r.hasta);
+    el.replaceChildren(a, s, b);
+  });
+
+  const aplicar = (desde, hasta) => {
+    const d = dias();
+    window.hxMostrar = 300;
+    setP({desde: desde === d[0] ? null : desde, hasta: hasta === d[d.length - 1] ? null : hasta});
+  };
+
+  dash.draw('slider', {
+    mount: (el) => {
+      const track = document.createElement('div'); track.className = 'hx-track';
+      const fill = document.createElement('div'); fill.className = 'hx-fill'; track.append(fill);
+      const lo = document.createElement('input'); lo.type = 'range'; lo.setAttribute('aria-label', 'Fecha inicial');
+      const hi = document.createElement('input'); hi.type = 'range'; hi.setAttribute('aria-label', 'Fecha final');
+      el.append(track, lo, hi);
+      const m = {lo, hi, fill, d: []};
+      const pinta = () => {
+        const max = Math.max(1, m.d.length - 1);
+        fill.style.left = (+lo.value / max * 100) + '%';
+        fill.style.right = (100 - +hi.value / max * 100) + '%';
+        for (const x of document.querySelectorAll('[data-draw="r-fechas"]')) {
+          const b = x.querySelectorAll('b');
+          if (b.length === 2) { b[0].textContent = fmtDia(m.d[+lo.value]); b[1].textContent = fmtDia(m.d[+hi.value]); }
+        }
+      };
+      lo.addEventListener('input', () => { if (+lo.value > +hi.value) lo.value = hi.value; pinta(); });
+      hi.addEventListener('input', () => { if (+hi.value < +lo.value) hi.value = lo.value; pinta(); });
+      const fin = () => aplicar(m.d[+lo.value], m.d[+hi.value]);
+      lo.addEventListener('change', fin); hi.addEventListener('change', fin);
+      m.pinta = pinta;
+      return m;
+    },
+    update: (el, m) => {
+      const t = dash.data('todas');
+      if (t.status !== 'loading') el.classList.remove('dash-skeleton');
+      m.d = dias();
+      const ok = m.d.length > 0;
+      m.lo.disabled = m.hi.disabled = !ok;
+      if (!ok) return;
+      const r = rango();
+      const max = m.d.length - 1;
+      m.lo.min = m.hi.min = 0; m.lo.max = m.hi.max = max;
+      const i = m.d.findIndex((x) => x >= r.desde);
+      let j = -1; for (let k = max; k >= 0; k--) if (m.d[k] <= r.hasta) { j = k; break; }
+      m.lo.value = i < 0 ? 0 : i; m.hi.value = j < 0 ? max : j;
+      m.lo.setAttribute('aria-valuetext', fmtDia(m.d[+m.lo.value]));
+      m.hi.setAttribute('aria-valuetext', fmtDia(m.d[+m.hi.value]));
+      m.pinta();
+    }
+  });
+
+  dash.draw('presets', (el) => {
+    const d = dias();
+    if (!d.length) { el.replaceChildren(); return; }
+    const r = rango();
+    const anios = [...new Set(d.map((x) => x.slice(0, 4)))];
+    const ultimo = d[d.length - 1];
+    const hace = (n) => { const x = new Date(ultimo + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
+    const opciones = [['Todo', d[0], ultimo], ['Últimos 90 días', hace(89), ultimo], ['Últimos 30 días', hace(29), ultimo]];
+    const vv = dash.data('velas');
+    const diasVelas = vv.status === 'ok' && vv.data && vv.data.dias ? Object.keys(vv.data.dias).map((k) => k.split('|')[1]).sort() : [];
+    if (diasVelas.length) opciones.push(['Con velas', diasVelas[0], ultimo]);
+    el.replaceChildren(...opciones.map(([txt, a, b]) => {
+      const desde = d.find((x) => x >= a) || d[0];
+      let hasta = d[0]; for (const x of d) if (x <= b) hasta = x;
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = txt;
+      btn.setAttribute('aria-pressed', String(desde === r.desde && hasta === r.hasta));
+      btn.addEventListener('click', () => aplicar(desde, hasta));
+      return btn;
+    }));
+  });
+
+  dash.draw('curva', (el) => {
+    const c = dash.data('curva');
+    if (c.status !== 'loading') el.classList.remove('dash-skeleton');
+    if (c.status === 'error') { el.textContent = 'No se pudo calcular la curva.'; return; }
+    if (c.status !== 'ok' || !c.data) { el.textContent = '—'; return; }
+    const sin = sinCom();
+    const data = c.data.map((d) => ({...d, f: new Date(d.dia + 'T00:00:00Z'), acumulado: sin ? d.acumulado_sin_comisiones : d.acumulado, pl_dia: sin ? d.pl_dia_sin_comisiones : d.pl_dia}));
+    if (!data.length) { el.textContent = 'No hay operaciones en este rango.'; return; }
+    el.replaceChildren();
+    const W = Math.max(280, el.clientWidth), H = 280;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `P&L ${sin ? 'sin comisiones' : 'realizado'} acumulado del ${fmtDia(data[0].dia)} al ${fmtDia(data[data.length - 1].dia)}: ${usd.format(data[data.length - 1].acumulado)}`);
+    const ext = d3.extent([0, ...data.map((d) => d.acumulado)]);
+    const y = d3.scaleLinear().domain(ext).nice(5);
+    const yAxis = d3.axisLeft(y).ticks(5).tickFormat((v) => usd0.format(v));
+    const probe = svg.append('g').call(yAxis);
+    let ml = 0; probe.selectAll('text').each(function () { ml = Math.max(ml, this.getComputedTextLength()); });
+    probe.remove();
+    const m = {t: 12, r: 16, b: 28, l: ml + 14};
+    const x = d3.scaleUtc().domain(d3.extent(data, (d) => d.f)).range([m.l, W - m.r]);
+    if (data.length === 1) x.domain([new Date(+data[0].f - 864e5), new Date(+data[0].f + 864e5)]);
+    y.range([H - m.b, m.t]);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat('')).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(yAxis).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('.tick line').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l) / 90))).tickSizeOuter(0).tickFormat((d) => { const span = x.domain()[1] - x.domain()[0]; return new Intl.DateTimeFormat('es-ES', span > 400 * 864e5 ? {month: 'short', year: '2-digit', timeZone: 'UTC'} : span > 60 * 864e5 ? {month: 'short', timeZone: 'UTC'} : {day: 'numeric', month: 'short', timeZone: 'UTC'}).format(d); }));
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+    const last = data[data.length - 1].acumulado;
+    const col = 'var(--signal)';
+    const gid = 'hx-heat-' + Math.random().toString(36).slice(2, 8);
+    const lg = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('y1', 1).attr('x2', 0).attr('y2', 0);
+    lg.append('stop').attr('offset', 0).style('stop-color', '#2a3138').style('stop-opacity', 0.1);
+    lg.append('stop').attr('offset', 0.6).style('stop-color', '#8a949d').style('stop-opacity', 0.25);
+    lg.append('stop').attr('offset', 1).style('stop-color', '#ffb000').style('stop-opacity', 0.45);
+    svg.append('path').datum(data).attr('d', d3.area().x((d) => x(d.f)).y0(y(0)).y1((d) => y(d.acumulado))).style('fill', `url(#${gid})`);
+    svg.append('path').datum(data).attr('d', d3.line().x((d) => x(d.f)).y((d) => y(d.acumulado))).style('fill', 'none').style('stroke', col).style('stroke-width', 2.25).style('filter', 'drop-shadow(0 0 6px rgb(255 176 0 / 0.45))');
+    const dot = svg.append('circle').attr('r', 4).style('fill', col).style('display', 'none');
+    const tip = document.createElement('div'); tip.className = 'hx-tip'; tip.hidden = true; el.append(tip);
+    const bis = d3.bisector((d) => d.f).center;
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const d = data[bis(data, x.invert(px))];
+        dot.style('display', null).attr('cx', x(d.f)).attr('cy', y(d.acumulado));
+        const l1 = document.createElement('div'); l1.textContent = fmtDia(d.dia);
+        const l2 = document.createElement('div'); const s2 = document.createElement('span'); s2.textContent = 'Acumulado '; l2.append(s2, usd.format(d.acumulado));
+        const l3 = document.createElement('div'); const s3 = document.createElement('span'); s3.textContent = 'Ese día '; l3.append(s3, usd.format(d.pl_dia) + ' · ' + d.operaciones + ' op.');
+        tip.replaceChildren(l1, l2, l3); tip.hidden = false;
+        const sx = el.clientWidth / W;
+        const left = Math.min(Math.max(0, x(d.f) * sx + 12), el.clientWidth - tip.offsetWidth);
+        tip.style.left = left + 'px'; tip.style.top = Math.max(0, y(d.acumulado) - 60) + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; dot.style('display', 'none'); });
+  });
+
+
+  const importe = () => (+dash.params().importe > 0 ? +dash.params().importe : null);
+  const cfgSim = () => { const p = dash.params(); return p.modo === 'esc' ? {tp: p.tp_e, sl: p.sl_e, tmax: p.tmax_e, unidad: p.unidad_e, paso: p.paso, retraso: p.retraso, esc: true} : p.modo === 'simple' ? {tp: p.tp, sl: p.sl, tmax: p.tmax, unidad: p.unidad} : null; };
+  const tpslOn = () => { const c = cfgSim(); return !!c && (+c.tp > 0 || +c.sl > 0 || +c.tmax > 0); };
+  const esEsc = () => dash.params().modo === 'esc';
+  const nombreSim = () => (esEsc() ? 'Ejecución simulada TP/SL escalones' : 'Ejecución simulada TP/SL simple');
+  const tpslTxt = () => { const c = cfgSim() || {}; const u = c.unidad === 'usd'; const f = (v) => (u ? usd.format(v) : num.format(v) + ' %'); const x = []; if (c.esc && +c.paso > 0) { x.push('escalón ' + f(+c.paso)); x.push('SL tras ' + Math.max(1, Math.round(+c.retraso || 1))); } if (+c.tp > 0) x.push('TP ' + f(+c.tp)); if (+c.sl > 0) x.push('SL ' + f(+c.sl)); if (+c.tmax > 0) x.push('máx. ' + c.tmax + ' min'); return x.join(' · '); };
+  dash.draw('k-ops-label', (el) => { el.textContent = tpslOn() ? 'Operaciones con velas' : importe() ? 'Operaciones simuladas' : 'Ejecuciones'; });
+  dash.draw('k-com-label', (el) => { el.textContent = tpslOn() || importe() ? 'Comisiones simuladas' : 'Comisiones'; });
+  dash.draw('l-ops-txt', (el) => { el.textContent = tpslOn() ? 'operaciones con salida TP/SL' : importe() ? 'operaciones simuladas' : 'ejecuciones'; });
+  dash.draw('sim-ayuda', (el) => {
+    const i = importe();
+    if (tpslOn()) { el.replaceChildren(); return; }
+    el.textContent = i
+      ? `Simulación: cada operación completa rehecha con ${usd.format(i)}, con su rendimiento real y comisiones de IBKR (0,005 $/acción, mínimo 1 $, máximo 1 % por orden; entrada y salida). Borra el importe para volver a lo real.`
+      : 'Sin importe simulado: todo tal y como se ejecutó. Escribe un importe para rehacer cada operación con esa cantidad.';
+  });
+  for (const inp of document.querySelectorAll('#sim-importe')) {
+    const v = +dash.params().importe; inp.value = v > 0 ? String(v) : '';
+    inp.addEventListener('change', () => {
+      const n = Number(inp.value);
+      window.hxCiclos = 300;
+      if (inp.value.trim() === '' || !(n > 0)) { inp.value = ''; setP({importe: null}); return; }
+      setP({importe: n});
+    });
+  }
+  const fijar = (id, nombre, fila) => {
+    for (const inp of document.querySelectorAll('#' + id)) {
+      const v = +dash.params()[nombre]; inp.value = v > 0 ? String(v) : '';
+      inp.addEventListener('change', () => {
+        const n = Number(inp.value);
+        window.hxCiclos = 300;
+        setP({[nombre]: inp.value.trim() !== '' && n > 0 ? n : null, modo: fila});
+        if (!(n > 0)) inp.value = '';
+      });
+    }
+  };
+  fijar('tp-in', 'tp', 'simple'); fijar('sl-in', 'sl', 'simple'); fijar('tmax-in', 'tmax', 'simple');
+  fijar('tpe-in', 'tp_e', 'esc'); fijar('sle-in', 'sl_e', 'esc'); fijar('paso-in', 'paso', 'esc'); fijar('retraso-in', 'retraso', 'esc'); fijar('tmaxe-in', 'tmax_e', 'esc');
+  for (const b of document.querySelectorAll('.hx-sel')) b.addEventListener('click', () => {
+    const p = dash.params(), fila = b.dataset.fila;
+    window.hxCiclos = 300;
+    if (fila === 'real' || p.modo === fila) { setP({modo: null}); return; }
+    const cambios = {modo: fila};
+    if (fila === 'esc') {
+      const def = {tp_e: [1, 'tpe-in'], sl_e: [0.5, 'sle-in'], paso: [0.5, 'paso-in'], retraso: [1, 'retraso-in']};
+      for (const [k, [val, id]] of Object.entries(def)) if (!(+p[k] > 0)) { cambios[k] = val; for (const x of document.querySelectorAll('#' + id)) x.value = String(val); }
+    }
+    setP(cambios);
+  });
+
+  // Optimizador de TP/SL: misma lógica que la fuente 'tpsl', probando una rejilla de valores.
+  window.hxOpt = window.hxOpt || null;
+  const optimizar = (tipo) => {
+    const c = dash.data('ciclos'), vv = dash.data('velas');
+    if (c.status !== 'ok' || !c.data || vv.status !== 'ok' || !vv.data) return null;
+    const p = dash.params();
+    const esc = tipo === 'esc';
+    const enUsd = (esc ? p.unidad_e : p.unidad) === 'usd', sinC = p.comisiones === 'sin';
+    const tmax = +(esc ? p.tmax_e : p.tmax) > 0 ? +(esc ? p.tmax_e : p.tmax) : null;
+    const fNY = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'});
+    const com = (q, px) => Math.min(Math.max(1, 0.005 * q), 0.01 * q * px);
+    const ops = [];
+    const excl = new Set(Array.isArray(p.excl) ? p.excl : []);
+    for (const r of c.data) {
+      if (excl.has(r.id)) continue;
+      const v = vv.data.dias[r.symbol + '|' + fNY.format(new Date(r.abre))];
+      if (!v || !v.t.length) continue;
+      const te = Date.parse(r.abre) / 1000;
+      let i0 = -1; for (let j = 0; j < v.t.length; j++) { if (v.t[j] <= te) i0 = j; else break; }
+      const limite = tmax ? te + tmax * 60 : Infinity;
+      const o = [], h = [], l = []; let fin = null;
+      for (let j = i0 + 1; j < v.t.length; j++) { if (v.t[j] >= limite) { fin = v.o[j]; break; } o.push(v.o[j]); h.push(v.h[j]); l.push(v.l[j]); }
+      if (fin == null) fin = v.c[v.t.length - 1];
+      ops.push({dir: r.lado === 'Largo' ? 1 : -1, e: r.precio_entrada, q: r.acciones_simuladas || r.acciones, o, h, l, fin});
+    }
+    if (!ops.length) return {n: 0};
+    const sim = (tp, sl) => {
+      let tot = 0, gan = 0;
+      for (const x of ops) {
+        const tpP = tp ? x.e + x.dir * (enUsd ? tp / x.q : x.e * tp / 100) : null;
+        const slP = sl ? x.e - x.dir * (enUsd ? sl / x.q : x.e * sl / 100) : null;
+        let px = x.fin;
+        for (let j = 0; j < x.o.length; j++) {
+          if (slP != null && (x.dir > 0 ? x.l[j] <= slP : x.h[j] >= slP)) { px = x.dir > 0 ? Math.min(x.o[j], slP) : Math.max(x.o[j], slP); break; }
+          if (tpP != null && (x.dir > 0 ? x.h[j] >= tpP : x.l[j] <= tpP)) { px = x.dir > 0 ? Math.max(x.o[j], tpP) : Math.min(x.o[j], tpP); break; }
+        }
+        let pl = (px - x.e) * x.dir * x.q;
+        if (!sinC) pl -= com(x.q, x.e) + com(x.q, px);
+        tot += pl; if (pl > 0) gan++;
+      }
+      return {tot, gan};
+    };
+    const r1 = (v) => Math.round(v * 100) / 100;
+    if (esc) {
+      // Misma lógica que la fuente 'tpsl' en escalones: SL vigente, luego escalones (TP siempre, SL tras N), luego TP.
+      const simE = (tp, sl, paso, ret) => {
+        let tot = 0, gan = 0;
+        for (const x of ops) {
+          const k = (v) => (enUsd ? v / x.q : x.e * v / 100);
+          let tpP = tp ? x.e + x.dir * k(tp) : null, slP = x.e - x.dir * k(sl);
+          const pd = k(paso); let g = x.e + x.dir * pd, n = 0, px = x.fin;
+          for (let j = 0; j < x.o.length; j++) {
+            if (x.dir > 0 ? x.l[j] <= slP : x.h[j] >= slP) { px = x.dir > 0 ? Math.min(x.o[j], slP) : Math.max(x.o[j], slP); break; }
+            const ex = x.dir > 0 ? x.h[j] : x.l[j];
+            while ((x.dir > 0 ? ex >= g : ex <= g) && (tpP == null || (x.dir > 0 ? g < tpP : g > tpP))) { n++; if (tpP != null) tpP += x.dir * pd; if (n >= ret) slP += x.dir * pd; g += x.dir * pd; }
+            if (tpP != null && (x.dir > 0 ? x.h[j] >= tpP : x.l[j] <= tpP)) { px = x.dir > 0 ? Math.max(x.o[j], tpP) : Math.min(x.o[j], tpP); break; }
+          }
+          let pl = (px - x.e) * x.dir * x.q;
+          if (!sinC) pl -= com(x.q, x.e) + com(x.q, px);
+          tot += pl; if (pl > 0) gan++;
+        }
+        return {tot, gan};
+      };
+      const pasos = enUsd ? d3.range(2, 42, 2) : d3.range(1, 21).map((v) => r1(v * 0.1));
+      const sls = enUsd ? d3.range(2, 62, 2) : d3.range(1, 31).map((v) => r1(v * 0.1));
+      const tps = enUsd ? [null, ...d3.range(10, 110, 10)] : [null, ...d3.range(1, 11).map((v) => r1(v * 0.5))];
+      const rets = [1, 2, 3, 4];
+      let mejor = null;
+      for (const paso of pasos) for (const sl of sls) for (const ret of rets) for (const tp of tps) {
+        if (tp != null && tp <= paso) continue;
+        const r = simE(tp, sl, paso, ret);
+        if (!mejor || r.tot > mejor.tot + 1e-9) mejor = {tp, sl, paso, retraso: ret, ...r};
+      }
+      return {tipo: 'esc', n: ops.length, enUsd, sinC, tmax, ...mejor,
+        rango: enUsd ? 'escalón de 2 $ a 40 $, SL de 2 $ a 60 $, TP de 10 $ a 100 $ o sin TP, SL tras 1 a 4' : 'escalón de 0,1 % a 2 %, SL de 0,1 % a 3 %, TP de 0,5 % a 5 % o sin TP, SL tras 1 a 4'};
+    }
+    const valores = enUsd ? [null, ...d3.range(2, 152, 2)] : [null, ...d3.range(1, 51).map((k) => Math.round(k * 0.1 * 10) / 10)];
+    let mejor = null;
+    for (const tp of valores) for (const sl of valores) {
+      if (!tp && !sl && !tmax) continue;
+      const r = sim(tp, sl);
+      if (!mejor || r.tot > mejor.tot + 1e-9) mejor = {tp, sl, ...r};
+    }
+    return {tipo: 'simple', n: ops.length, enUsd, sinC, tmax, ...mejor, rango: (enUsd ? 'de 2 $ a 150 $ cada 2 $' : 'de 0,1 % a 5 % cada 0,1 %') + ', también sin TP o sin SL'};
+  };
+  for (const b of document.querySelectorAll('#tpsl-optimizar, #tpsl-optimizar-esc')) b.addEventListener('click', () => {
+    const tipo = b.id === 'tpsl-optimizar-esc' ? 'esc' : 'simple';
+    b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'Calculando…';
+    setTimeout(() => {
+      let r = null;
+      try { r = optimizar(tipo); } catch (e) { r = {error: true}; }
+      b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Optimizar';
+      window.hxOpt = r;
+      if (r && r.n && !r.error) {
+        const poner = (id, v) => { for (const x of document.querySelectorAll('#' + id)) x.value = v ? String(v) : ''; };
+        window.hxCiclos = 300;
+        if (tipo === 'esc') {
+          poner('tpe-in', r.tp); poner('sle-in', r.sl); poner('paso-in', r.paso); poner('retraso-in', r.retraso);
+          setP({tp_e: r.tp || null, sl_e: r.sl, paso: r.paso, retraso: r.retraso, modo: 'esc'});
+        } else {
+          poner('tp-in', r.tp); poner('sl-in', r.sl);
+          setP({tp: r.tp || null, sl: r.sl || null, modo: 'simple'});
+        }
+      }
+      dash.draw('opt-res');
+    }, 30);
+  });
+  dash.draw('opt-res', (el) => {
+    const r = window.hxOpt;
+    if (!r) { el.replaceChildren(); return; }
+    if (r.error) { el.textContent = 'No se pudo calcular la optimización.'; return; }
+    if (!r.n) { el.textContent = 'No hay operaciones con velas en el rango elegido: prueba con «Con velas».'; return; }
+    const f = (v) => (v ? (r.enUsd ? usd.format(v) : num.format(v) + ' %') : 'sin');
+    const a = document.createElement('span'); a.textContent = 'Mejor combinación en el periodo: ';
+    a.textContent = r.tipo === 'esc' ? 'Mejor combinación de escalones en el periodo: ' : 'Mejor combinación simple en el periodo: ';
+    const b = document.createElement('b'); b.textContent = (r.tipo === 'esc' ? `Escalón ${f(r.paso)} · SL tras ${r.retraso} · ` : '') + `TP ${f(r.tp)} · SL ${f(r.sl)}${r.tmax ? ' · máx. ' + r.tmax + ' min' : ''}`;
+    const c2 = document.createElement('span');
+    c2.textContent = ` → ${usd.format(r.tot)} ${r.sinC ? 'sin comisiones' : 'con comisiones'} en ${r.n} operaciones (${r.gan} ganadoras). Probados: ${r.rango}. Es el mejor resultado a posteriori sobre estos datos: no garantiza que funcione en operaciones futuras.`;
+    el.replaceChildren(a, b, c2);
+  });
+
+  for (const b of document.querySelectorAll('.hx-unidad')) b.addEventListener('click', () => setP({[b.dataset.k]: b.dataset.u === 'usd' ? 'usd' : null}));
+  for (const b of document.querySelectorAll('.hx-estr')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({estr: b.dataset.e || null}); });
+  for (const b of document.querySelectorAll('.hx-dia')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({primera: b.dataset.p === 'primera' ? 'si' : null}); });
+  dash.onData(() => {
+    const p = dash.params();
+    for (const b of document.querySelectorAll('.hx-unidad')) b.setAttribute('aria-pressed', String((b.dataset.u === 'usd') === (p[b.dataset.k] === 'usd')));
+    for (const th of document.querySelectorAll('.hx-coltp')) th.hidden = !tpslOn();
+    for (const b of document.querySelectorAll('.hx-estr')) b.setAttribute('aria-pressed', String((b.dataset.e || null) === (p.estr || null)));
+    for (const b of document.querySelectorAll('.hx-dia')) b.setAttribute('aria-pressed', String((b.dataset.p === 'primera') === (p.primera === 'si')));
+    for (const b of document.querySelectorAll('.hx-sel')) b.setAttribute('aria-pressed', String((p.modo || 'real') === b.dataset.fila));
+    for (const f of document.querySelectorAll('.hx-fila')) f.classList.toggle('hx-inactiva', (p.modo || 'real') !== f.dataset.fila);
+  });
+  dash.draw('h-pltp', (el) => { el.textContent = 'P&L TP/SL' + (sinCom() ? ' sin com.' : ''); });
+  dash.draw('h-importe', (el) => { el.textContent = importe() ? 'Importe simulado' : 'Importe real'; });
+  dash.draw('h-com', (el) => { el.textContent = importe() ? 'Comisiones simuladas' : 'Comisiones'; });
+  dash.draw('h-rend', (el) => { el.textContent = 'Rendimiento' + (sinCom() ? ' sin com.' : ''); });
+  dash.draw('h-pl', (el) => { el.textContent = (importe() ? 'P&L simulado' : 'P&L real') + (sinCom() ? ' sin com.' : ''); });
+
+  window.hxCiclos = window.hxCiclos || 300;
+  dash.draw('ciclos-filas', (tb) => {
+    const c = dash.data('ciclos');
+    if (c.status !== 'loading') tb.classList.remove('dash-skeleton');
+    const fila = (txt) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 11; td.className = 'hx-msg'; td.textContent = txt; tr.append(td); return tr; };
+    if (c.status === 'error') { tb.replaceChildren(fila('No se pudieron calcular las operaciones.')); return; }
+    if (c.status !== 'ok' || !c.data) { tb.replaceChildren(); return; }
+    let rows = c.data;
+    if (window.hxFiltro) rows = rows.filter((r) => r.symbol === window.hxFiltro);
+    if (!rows.length) { tb.replaceChildren(fila('No hay operaciones cerradas con estos filtros.')); return; }
+    const sin = sinCom();
+    window.hxAbiertas = window.hxAbiertas || new Set();
+    const exclSet = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
+    const tpOn = tpslOn();
+    const tpd = dash.data('tpsl');
+    const tpMap = new Map(tpOn && tpd.status === 'ok' && tpd.data ? tpd.data.map((x) => [x.id, x]) : []);
+    const vd = dash.data('velas');
+    const velasDias = vd.status === 'ok' && vd.data && vd.data.dias ? vd.data.dias : {};
+    const fNY = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'});
+    const hm = new Intl.DateTimeFormat('es-ES', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid'});
+    const grafico = (r, x, v, ejecs) => {
+      const te = Date.parse(r.abre) / 1000, tc = Date.parse(r.cierre) / 1000;
+      const ts = x ? Date.parse(x.salida_t) / 1000 : tc;
+      let a = d3.bisectRight(v.t, Math.min(te, tc) - 15 * 60), b = d3.bisectRight(v.t, Math.max(tc, ts) + 15 * 60);
+      if (b - a < 45) { a = Math.max(0, a - Math.ceil((45 - (b - a)) / 2)); b = Math.min(v.t.length, a + 45); }
+      const niveles = [r.precio_entrada, r.precio_salida, x && x.salida, x && x.tp_precio, x && x.sl_precio, x && x.escalones > 0 && x.tp_inicial, x && x.escalones > 0 && x.sl_inicial].filter((z) => z != null && z !== false);
+      const ini = () => {
+        const idx = d3.range(a, b);
+        const lo = d3.min([...idx.map((i) => v.l[i]), ...niveles]), hi = d3.max([...idx.map((i) => v.h[i]), ...niveles]);
+        const pad = (hi - lo) * 0.06 || hi * 0.002;
+        return {x0: v.t[a], x1: v.t[b - 1] + 60, y0: lo - pad, y1: hi + pad};
+      };
+      window.hxZoom = window.hxZoom || {};
+      const clave = r.id + '|' + (x ? x.motivo + x.salida_t : '');
+      const z = window.hxZoom[clave] || (window.hxZoom[clave] = ini());
+      window.hxInd = window.hxInd || {rsi: true, vol: true, rsiN: 14};
+      if (window.hxInd.luces === undefined) window.hxInd.luces = true;
+      window.hxNivel = window.hxNivel || {};
+      const ind = window.hxInd;
+      if (!Array.isArray(ind.sts)) ind.sts = [{on: true, n: 12, f: 3}, {on: true, n: 11, f: 2}, {on: true, n: 10, f: 1}];
+      const estilosSt = [{w: 2.2, o: 0.95, d: null}, {w: 1.6, o: 0.8, d: '6 3'}, {w: 1.2, o: 0.7, d: '2 2'}];
+      const tieneVol = Array.isArray(v.v) && v.v.some((q) => q > 0);
+      // RSI de Wilder sobre el cierre de cada vela del día
+      const rsiDe = (n) => {
+        const out = new Array(v.c.length).fill(null);
+        let g = 0, p = 0;
+        for (let i = 1; i < v.c.length; i++) {
+          const d = v.c[i] - v.c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+          if (i <= n) { g += up; p += dn; if (i === n) { g /= n; p /= n; out[i] = p === 0 ? 100 : 100 - 100 / (1 + g / p); } }
+          else { g = (g * (n - 1) + up) / n; p = (p * (n - 1) + dn) / n; out[i] = p === 0 ? 100 : 100 - 100 / (1 + g / p); }
+        }
+        return out;
+      };
+      let rsi = rsiDe(ind.rsiN);
+      // Supertrend como en TradingView: ATR de Wilder (RMA) sobre el rango verdadero y bandas sobre (máx + mín) / 2
+      const stDe = (n, f) => {
+        const L = v.c.length, lin = new Array(L).fill(null), tend = new Array(L).fill(null);
+        let atr = null, sumTr = 0, up = null, dn = null, tr = 1;
+        for (let i = 0; i < L; i++) {
+          const t = i === 0 ? v.h[i] - v.l[i] : Math.max(v.h[i] - v.l[i], Math.abs(v.h[i] - v.c[i - 1]), Math.abs(v.l[i] - v.c[i - 1]));
+          if (i < n) { sumTr += t; if (i === n - 1) atr = sumTr / n; else continue; } else atr = (atr * (n - 1) + t) / n;
+          const hl2 = (v.h[i] + v.l[i]) / 2;
+          let u = hl2 - f * atr, d = hl2 + f * atr;
+          if (up != null) {
+            u = v.c[i - 1] > up ? Math.max(u, up) : u;
+            d = v.c[i - 1] < dn ? Math.min(d, dn) : d;
+            if (tr === -1 && v.c[i] > dn) tr = 1; else if (tr === 1 && v.c[i] < up) tr = -1;
+          }
+          up = u; dn = d;
+          tend[i] = tr; lin[i] = tr === 1 ? u : d;
+        }
+        return {lin, tend};
+      };
+      let sts = ind.sts.map((c) => stDe(c.n, c.f));
+      // Checklist ruptura y retest: 7 luces por minuto (true verde, false rojo, null gris)
+      const fMadHM = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+      const nombresLuz = ['Ventana', 'Cierre > nivel', 'Máx. +0,3%', 'Retest', 'Volumen', 'RSI 5m', 'SEÑAL'];
+      // RSI(14) en velas de 5 minutos cerradas; cada vela de 1 min ve el último RSI 5m ya cerrado
+      const rsi5 = (() => {
+        const L = v.t.length, b5 = [];
+        for (let i = 0; i < L; i++) { const k = Math.floor(v.t[i] / 300); const u = b5[b5.length - 1]; if (u && u.k === k) { u.c = v.c[i]; u.fin = i; } else b5.push({k, c: v.c[i], fin: i}); }
+        const n = 14, r = new Array(b5.length).fill(null); let g = 0, p = 0;
+        for (let j = 1; j < b5.length; j++) {
+          const d = b5[j].c - b5[j - 1].c, up = Math.max(d, 0), dn = Math.max(-d, 0);
+          if (j <= n) { g += up; p += dn; if (j === n) { g /= n; p /= n; r[j] = p === 0 ? 100 : 100 - 100 / (1 + g / p); } }
+          else { g = (g * (n - 1) + up) / n; p = (p * (n - 1) + dn) / n; r[j] = p === 0 ? 100 : 100 - 100 / (1 + g / p); }
+        }
+        const out = new Array(L).fill(null).map(() => [null, null]); let j = 0;
+        for (let i = 0; i < L; i++) {
+          while (j < b5.length && b5[j].k < Math.floor(v.t[i] / 300)) j++;
+          const cerrada = v.t[i] + 60 >= (b5[j].k + 1) * 300; // última vela de 1 min del bloque de 5
+          const q = cerrada ? j : j - 1;
+          out[i] = q >= 1 ? [r[q], r[q - 1]] : [q >= 0 ? r[q] : null, null];
+        }
+        return out;
+      })();
+      const lucesDe = (nivel) => {
+        const L = v.t.length, out = [];
+        const hay = nivel > 0;
+        for (let i = 0; i < L; i++) {
+          const hmS = fMadHM.format(new Date(v.t[i] * 1000));
+          const ven = hmS >= '15:40' && hmS < '16:30';
+          const c = v.c[i];
+          const sobre = hay ? c > nivel : null;
+          const cerca = hay ? c <= nivel * 1.003 : null;
+          const ret = hay ? v.l[i] <= nivel * 1.001 && c > nivel : null;
+          let vol = null;
+          if (tieneVol && i >= 20) {
+            const ma = d3.mean(d3.range(i - 19, i + 1), (k) => v.v[k] || 0);
+            const pico = d3.max(d3.range(i - 10, i), (k) => v.v[k] || 0);
+            vol = pico >= 2 * ma && (v.v[i] || 0) < pico;
+          }
+          const [ra, rb] = rsi5[i];
+          const rs = ra != null && rb != null ? ra > rb && ra >= 40 && ra <= 60 : null;
+          const sen = !hay ? null : ven && sobre && cerca && ret && vol === true && rs === true;
+          out.push([ven, sobre, cerca, ret, vol, rs, sen]);
+        }
+        return out;
+      };
+      let luces = lucesDe(window.hxNivel[r.id]);
+      const m = {t: 26, r: 70, b: 40, l: 12};
+      const altoPrecio = 300, altoVol = 80, altoRsi = 100, sep = 10, altoLuz = 11;
+      const tMin = v.t[0] - 60, tMax = v.t[v.t.length - 1] + 120;
+      const box = document.createElement('div'); box.className = 'hx-velas';
+      // Controles de indicadores
+      const barra = document.createElement('div'); barra.className = 'hx-ind';
+      const chk = (txt, k, dis) => {
+        const l = document.createElement('label'); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!ind[k] && !dis; c.disabled = !!dis;
+        c.addEventListener('change', () => { ind[k] = c.checked; dibujar(); });
+        const s = document.createElement('span'); s.textContent = txt; l.append(c, s); return l;
+      };
+      const nIn = document.createElement('input'); nIn.type = 'number'; nIn.min = '2'; nIn.max = '100'; nIn.step = '1'; nIn.value = String(ind.rsiN); nIn.className = 'hx-ind-n'; nIn.setAttribute('aria-label', 'Periodo del RSI');
+      nIn.addEventListener('change', () => { const n = Math.round(Number(nIn.value)); if (n >= 2 && n <= 100) { ind.rsiN = n; rsi = rsiDe(n); dibujar(); } else nIn.value = String(ind.rsiN); });
+      const lr = chk('RSI', 'rsi'); lr.append(nIn);
+      const grupoSt = ind.sts.map((c, j) => {
+        const l = document.createElement('label');
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!c.on;
+        cb.addEventListener('change', () => { c.on = cb.checked; dibujar(); });
+        const sp = document.createElement('span'); sp.textContent = 'ST' + (j + 1);
+        const muestra = document.createElement('i'); muestra.className = 'hx-st-muestra'; muestra.style.borderTopWidth = estilosSt[j].w + 'px'; muestra.style.borderTopStyle = estilosSt[j].d ? (j === 1 ? 'dashed' : 'dotted') : 'solid';
+        const campo = (k, min, step, lab) => {
+          const i = document.createElement('input'); i.type = 'number'; i.min = String(min); i.step = String(step); i.value = String(c[k]); i.className = 'hx-ind-n'; i.setAttribute('aria-label', lab + ' del Supertrend ' + (j + 1));
+          i.addEventListener('change', () => { const n = Number(i.value); if (n >= min) { c[k] = k === 'n' ? Math.round(n) : n; sts[j] = stDe(c.n, c.f); dibujar(); } else i.value = String(c[k]); });
+          return i;
+        };
+        l.append(cb, muestra, sp, campo('n', 1, 1, 'Periodo del ATR'), campo('f', 0.1, 0.1, 'Factor'));
+        return l;
+      });
+      const lLuz = chk('Checklist', 'luces');
+      const nivIn = document.createElement('input'); nivIn.type = 'number'; nivIn.min = '0'; nivIn.step = '0.01'; nivIn.placeholder = 'nivel'; nivIn.className = 'hx-ind-n hx-ind-niv';
+      nivIn.value = window.hxNivel[r.id] > 0 ? String(window.hxNivel[r.id]) : ''; nivIn.setAttribute('aria-label', 'Nivel (suelo) de esta operación');
+      nivIn.addEventListener('change', () => { const n = Number(nivIn.value); if (n > 0) window.hxNivel[r.id] = n; else { delete window.hxNivel[r.id]; nivIn.value = ''; } luces = lucesDe(window.hxNivel[r.id]); dibujar(); sincNivel(); });
+      const lNiv = document.createElement('label'); lNiv.className = 'hx-ind-nivlbl'; const sNiv = document.createElement('span'); sNiv.textContent = 'Nivel'; lNiv.append(sNiv, nivIn);
+      const lFe = document.createElement('label'); const cFe = document.createElement('input'); cFe.type = 'checkbox';
+      cFe.checked = (dash.params().fuera_est || []).includes(r.id); cFe.addEventListener('change', () => window.marcarFuera(r.id, cFe.checked));
+      const sFe = document.createElement('span'); sFe.textContent = 'Fuera de estrategia'; lFe.append(cFe, sFe);
+      barra.append(...grupoSt, lr, chk(tieneVol ? 'Volumen' : 'Volumen (sin datos)', 'vol', !tieneVol), lLuz, lNiv, lFe);
+      const marco = document.createElement('div'); marco.className = 'hx-velas-marco';
+      box.append(barra, marco);
+      const svg = d3.select(marco).append('svg').attr('role', 'img')
+        .attr('aria-label', `Velas de 1 minuto de ${r.symbol}: entrada ${usd.format(r.precio_entrada)}, salida real ${r.precio_salida == null ? '—' : usd.format(r.precio_salida)}${x ? ', salida simulada ' + usd.format(x.salida) + ' por ' + x.motivo : ''}`);
+      const cid = 'hx-clip-' + Math.random().toString(36).slice(2, 9);
+      let W = 0, H = 0, xs, ys, yv, yr, P = {};
+      const cont = svg.append('g');
+      let arrastre = null;
+      const cruz = svg.append('g').style('display', 'none').style('pointer-events', 'none');
+      const cv = cruz.append('line').attr('class', 'hx-cruz');
+      const ch = cruz.append('line').attr('class', 'hx-cruz');
+      const etP = cruz.append('g'); etP.append('rect').attr('class', 'hx-etq').attr('height', 16).attr('rx', 3).attr('width', 62); const etPt = etP.append('text').attr('class', 'hx-etqt').attr('x', 4).attr('y', 12);
+      const etT = cruz.append('g'); etT.append('rect').attr('class', 'hx-etq').attr('height', 16).attr('rx', 3).attr('x', -24).attr('width', 48); const etTt = etT.append('text').attr('class', 'hx-etqt').attr('y', 12).attr('text-anchor', 'middle');
+      const ohlc = svg.append('text').attr('class', 'hx-ohlc').attr('x', m.l + 6).attr('y', m.t - 9);
+      const zona = svg.append('rect').attr('x', 0).attr('y', 0).style('fill', 'transparent').style('cursor', 'crosshair');
+      // Zonas: precio, volumen, rsi, eje de precios (derecha), eje de tiempo (abajo)
+      const sincNivel = () => { for (const c of document.querySelectorAll('td[data-nivel]')) if (c.dataset.nivel === r.id) c.textContent = window.hxNivel[r.id] > 0 ? num.format(window.hxNivel[r.id]) : '-'; };
+      // Menú contextual: fijar el nivel del checklist en el precio pulsado
+      const menu = document.createElement('div'); menu.className = 'hx-menu'; menu.hidden = true; marco.append(menu);
+      const cerrarMenu = () => { menu.hidden = true; };
+      const fijarNivel = (n) => { if (n > 0) window.hxNivel[r.id] = n; else delete window.hxNivel[r.id]; nivIn.value = n > 0 ? String(n) : ''; if (n > 0) ind.luces = true; luces = lucesDe(window.hxNivel[r.id]); cerrarMenu(); dibujar(); sincNivel(); };
+      document.addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); });
+      zona.on('contextmenu', (ev) => {
+        const [px, py] = d3.pointer(ev);
+        if (!(py >= P.p0 && py <= P.p1)) return;
+        ev.preventDefault(); arrastre = null;
+        const precio = Math.round(ys.invert(py) * 100) / 100;
+        menu.replaceChildren();
+        const op = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.addEventListener('click', fn); menu.append(b); };
+        op(`Fijar nivel en ${num.format(precio)}`, () => fijarNivel(precio));
+        if (window.hxNivel[r.id] > 0) op(`Quitar nivel (${num.format(window.hxNivel[r.id])})`, () => fijarNivel(0));
+        const rc = marco.getBoundingClientRect();
+        menu.style.left = Math.min(ev.clientX - rc.left, rc.width - 190) + 'px'; menu.style.top = Math.min(ev.clientY - rc.top, rc.height - 80) + 'px';
+        menu.hidden = false;
+      });
+      const area = (px, py) => (px > W - m.r ? (py >= P.p0 && py <= P.p1 ? 'y' : 'x') : py > H - m.b ? 'x' : (py >= P.p0 && py <= P.p1 ? 'plot' : 'panel'));
+      zona.on('pointermove.cruz', (ev) => {
+        const [px, py] = d3.pointer(ev);
+        const ar = area(px, py);
+        zona.style('cursor', ar === 'y' ? 'ns-resize' : ar === 'x' ? 'ew-resize' : arrastre ? 'grabbing' : 'crosshair');
+        if (px > W - m.r || py > H - m.b || px < m.l) { cruz.style('display', 'none'); return; }
+        cruz.style('display', null);
+        cv.attr('x1', px).attr('x2', px).attr('y1', m.t).attr('y2', H - m.b);
+        ch.attr('x1', m.l).attr('x2', W - m.r).attr('y1', py).attr('y2', py);
+        let et = '';
+        if (py >= P.p0 && py <= P.p1) et = num.format(Math.round(ys.invert(py) * 100) / 100);
+        else if (P.r0 != null && py >= P.r0 && py <= P.r1) et = 'RSI ' + Math.round(yr.invert(py));
+        else if (P.v0 != null && py >= P.v0 && py <= P.v1) et = d3.format('.3~s')(Math.max(0, yv.invert(py)));
+        else if (P.l0 != null && py >= P.l0 && py < P.l1) et = '';
+        etP.style('display', et ? null : 'none').attr('transform', `translate(${W - m.r + 2},${py - 8})`); etPt.text(et);
+        const t = xs.invert(px);
+        etT.attr('transform', `translate(${px},${H - m.b + 2})`); etTt.text(hm.format(new Date(t * 1000)));
+        const k = d3.bisectRight(v.t, t) - 1;
+        if (k >= 0 && t < v.t[k] + 60) {
+          let txt = `A ${num.format(v.o[k])}  Máx ${num.format(v.h[k])}  Mín ${num.format(v.l[k])}  C ${num.format(v.c[k])}`;
+          if (tieneVol && v.v[k] != null) txt += `  Vol ${num.format(v.v[k])}`;
+          if (rsi[k] != null) txt += `  RSI ${num.format(Math.round(rsi[k] * 10) / 10)}`;
+          if (ind.luces && P.l0 != null && py >= P.l0 && py < P.l1) { const f = Math.floor((py - P.l0) / altoLuz), val = luces[k][f]; txt = `${hm.format(new Date(v.t[k] * 1000))} · ${nombresLuz[f]}: ${val === true ? 'sí' : val === false ? 'no' : 'sin datos' + (f >= 1 && f <= 3 || f === 6 ? ' (escribe el nivel)' : '')}` + (f === 5 && rsi5[k][0] != null ? ` · RSI 5m ${num.format(Math.round(rsi5[k][0] * 10) / 10)}` : ''); }
+          ind.sts.forEach((c, j) => { const st = sts[j]; if (c.on && st.lin[k] != null) txt += `  ST${j + 1} ${num.format(Math.round(st.lin[k] * 100) / 100)}${st.tend[k] === 1 ? '↑' : '↓'}`; });
+          ohlc.text(txt);
+        } else ohlc.text('');
+      }).on('pointerleave.cruz', () => { cruz.style('display', 'none'); ohlc.text(''); });
+      zona.node().addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const [px, py] = d3.pointer(ev, zona.node());
+        const f = Math.exp(Math.sign(ev.deltaY) * Math.min(Math.abs(ev.deltaY), 120) / 600);
+        if (area(px, py) === 'y') { const c = ys.invert(py); z.y0 = c - (c - z.y0) * f; z.y1 = c + (z.y1 - c) * f; }
+        else {
+          const c = xs.invert(Math.min(Math.max(px, m.l), W - m.r));
+          const x0 = c - (c - z.x0) * f, x1 = c + (z.x1 - c) * f;
+          if (x1 - x0 < 10 * 60) return;
+          z.x0 = Math.max(tMin, x0); z.x1 = Math.min(tMax, x1);
+        }
+        dibujar();
+      }, {passive: false});
+      zona.on('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        const [px, py] = d3.pointer(ev);
+        arrastre = {ar: area(px, py), px, py, z: {...z}};
+        zona.node().setPointerCapture(ev.pointerId);
+      }).on('pointermove.drag', (ev) => {
+        if (!arrastre) return;
+        const [px, py] = d3.pointer(ev);
+        const s = arrastre.z, dx = px - arrastre.px, dy = py - arrastre.py;
+        if (arrastre.ar === 'y') {
+          const f = Math.exp(dy / 150), c = (s.y0 + s.y1) / 2;
+          z.y0 = c - (c - s.y0) * f; z.y1 = c + (s.y1 - c) * f;
+        } else if (arrastre.ar === 'x') {
+          const f = Math.exp(-dx / 200), c = (s.x0 + s.x1) / 2;
+          z.x0 = Math.max(tMin, c - (c - s.x0) * f); z.x1 = Math.min(tMax, c + (s.x1 - c) * f);
+        } else {
+          const ddx = dx / (W - m.l - m.r) * (s.x1 - s.x0);
+          z.x0 = s.x0 - ddx; z.x1 = s.x1 - ddx;
+          if (arrastre.ar === 'plot') { const ddy = dy / (P.p1 - P.p0) * (s.y1 - s.y0); z.y0 = s.y0 + ddy; z.y1 = s.y1 + ddy; }
+        }
+        dibujar();
+      }).on('pointerup pointercancel', () => { arrastre = null; })
+        .on('dblclick', () => { Object.assign(z, ini()); dibujar(); });
+      const dibujar = () => {
+        if (!W) return;
+        const verVol = ind.vol && tieneVol, verRsi = ind.rsi;
+        P = {p0: m.t, p1: m.t + altoPrecio};
+        let y = P.p1;
+        if (verVol) { P.v0 = y + sep; P.v1 = P.v0 + altoVol; y = P.v1; } else { P.v0 = P.v1 = null; }
+        if (ind.luces) { P.l0 = y + sep; P.l1 = P.l0 + 7 * altoLuz; y = P.l1; } else { P.l0 = P.l1 = null; }
+        if (verRsi) { P.r0 = y + sep; P.r1 = P.r0 + altoRsi; y = P.r1; } else { P.r0 = P.r1 = null; }
+        H = y + m.b;
+        svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+        zona.attr('width', W).attr('height', H);
+        cont.selectAll('*').remove();
+        xs = d3.scaleLinear().domain([z.x0, z.x1]).range([m.l, W - m.r]);
+        ys = d3.scaleLinear().domain([z.y0, z.y1]).range([P.p1, P.p0]);
+        const i0 = Math.max(0, d3.bisectLeft(v.t, z.x0 - 60)), i1 = Math.min(v.t.length, d3.bisectRight(v.t, z.x1));
+        const nT = Math.max(3, Math.floor(W / 110));
+        const defs = cont.append('defs');
+        const clip = (id, y0, y1) => defs.append('clipPath').attr('id', cid + id).append('rect').attr('x', m.l).attr('y', y0).attr('width', W - m.l - m.r).attr('height', y1 - y0);
+        clip('p', P.p0, P.p1);
+        // rejilla vertical común
+        cont.append('g').attr('class', 'hx-vgrid').attr('transform', `translate(0,${m.t})`).call(d3.axisTop(xs).ticks(nT).tickSize(-(H - m.t - m.b)).tickFormat('')).call((g) => g.select('.domain').remove());
+        cont.append('g').attr('class', 'hx-vgrid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(ys).ticks(7).tickSize(-(W - m.l - m.r)).tickFormat('')).call((g) => g.select('.domain').remove());
+        cont.append('g').attr('class', 'hx-vaxis').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(ys).ticks(7).tickFormat((d) => num.format(d))).call((g) => g.selectAll('.tick').filter((d) => ys(d) < P.p0 + 6 || ys(d) > P.p1 - 6).remove());
+        cont.append('g').attr('class', 'hx-vaxis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(xs).ticks(nT).tickFormat((d) => hm.format(new Date(d * 1000)))).call((g) => g.selectAll('.tick').filter((d) => xs(d) < m.l + 24 || xs(d) > W - m.r - 24).remove());
+        cont.append('line').attr('class', 'hx-vborde').attr('x1', W - m.r).attr('x2', W - m.r).attr('y1', m.t).attr('y2', H - m.b);
+        cont.append('text').attr('class', 'hx-vtitulo').attr('x', W - 6).attr('y', m.t - 10).attr('text-anchor', 'end').text('Precio (USD)');
+        cont.append('text').attr('class', 'hx-vtitulo').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').text('Hora (Madrid) · velas de 1 minuto');
+        const bw = Math.max(1, (xs(60) - xs(0)) * 0.7);
+        // Volumen
+        if (verVol) {
+          clip('v', P.v0, P.v1);
+          const vmax = d3.max(d3.range(i0, i1), (i) => v.v[i] || 0) || 1;
+          yv = d3.scaleLinear().domain([0, vmax]).nice(3).range([P.v1, P.v0 + 4]);
+          cont.append('line').attr('class', 'hx-vsep').attr('x1', m.l).attr('x2', W - m.r).attr('y1', P.v0 - sep / 2).attr('y2', P.v0 - sep / 2);
+          cont.append('g').attr('class', 'hx-vaxis').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(yv).ticks(2).tickFormat(d3.format('.2~s'))).call((g) => g.select('.domain').remove());
+          cont.append('text').attr('class', 'hx-vpanel').attr('x', m.l + 6).attr('y', P.v0 + 11).text('Volumen');
+          const gv = cont.append('g').attr('clip-path', `url(#${cid}v)`);
+          for (let i = i0; i < i1; i++) {
+            if (!(v.v[i] > 0)) continue;
+            const cx = xs(v.t[i] + 30);
+            gv.append('rect').attr('x', cx - bw / 2).attr('width', bw).attr('y', yv(v.v[i])).attr('height', Math.max(0, P.v1 - yv(v.v[i])))
+              .style('fill', v.c[i] >= v.o[i] ? 'var(--color-ok)' : 'var(--color-bad)').style('opacity', 0.55);
+          }
+        }
+        if (window.hxNivel[r.id] > 0) { const yl = ys(window.hxNivel[r.id]); if (yl >= P.p0 && yl <= P.p1) cont.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', yl).attr('y2', yl).style('stroke', '#ff8a00').style('stroke-width', 1.5); }
+        // Luces del checklist
+        if (ind.luces) {
+          clip('l', P.l0, P.l1);
+          cont.append('line').attr('class', 'hx-vsep').attr('x1', m.l).attr('x2', W - m.r).attr('y1', P.l0 - sep / 2).attr('y2', P.l0 - sep / 2);
+          const gl = cont.append('g').attr('clip-path', `url(#${cid}l)`);
+          const cw = Math.max(1, xs(60) - xs(0) - (xs(60) - xs(0) > 4 ? 1 : 0));
+          for (let i = i0; i < i1; i++) {
+            const x0 = xs(v.t[i]);
+            luces[i].forEach((val, f) => {
+              gl.append('rect').attr('x', x0).attr('width', cw).attr('y', P.l0 + f * altoLuz).attr('height', altoLuz - 1)
+                .style('fill', val === true ? 'var(--color-ok)' : val === false ? 'var(--color-bad)' : 'var(--color-fg-muted)')
+                .style('opacity', val == null ? 0.18 : f === 6 ? (val ? 0.95 : 0.35) : 0.6);
+            });
+          }
+          nombresLuz.forEach((nm, f) => cont.append('text').attr('class', 'hx-vluz').attr('x', W - m.r + 6).attr('y', P.l0 + f * altoLuz + altoLuz / 2 + 3).text(nm));
+        }
+        // RSI
+        if (verRsi) {
+          clip('r', P.r0, P.r1);
+          yr = d3.scaleLinear().domain([0, 100]).range([P.r1, P.r0]);
+          cont.append('line').attr('class', 'hx-vsep').attr('x1', m.l).attr('x2', W - m.r).attr('y1', P.r0 - sep / 2).attr('y2', P.r0 - sep / 2);
+          cont.append('rect').attr('x', m.l).attr('width', W - m.l - m.r).attr('y', yr(70)).attr('height', yr(30) - yr(70)).style('fill', '#a855f7').style('opacity', 0.07);
+          for (const lv of [30, 50, 70]) cont.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', yr(lv)).attr('y2', yr(lv)).style('stroke', 'var(--color-fg-muted)').style('stroke-dasharray', lv === 50 ? '1 4' : '3 3').style('opacity', 0.6);
+          cont.append('g').attr('class', 'hx-vaxis').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(yr).tickValues([30, 70]));
+          cont.append('text').attr('class', 'hx-vpanel').attr('x', m.l + 6).attr('y', P.r0 + 11).text(`RSI (${ind.rsiN})`);
+          const pts = d3.range(Math.max(0, i0 - 1), Math.min(v.t.length, i1 + 1)).filter((i) => rsi[i] != null).map((i) => [v.t[i] + 30, rsi[i]]);
+          cont.append('g').attr('clip-path', `url(#${cid}r)`).append('path').attr('d', d3.line().x((d) => xs(d[0])).y((d) => yr(d[1]))(pts))
+            .style('fill', 'none').style('stroke', '#a855f7').style('stroke-width', 1.5);
+        }
+        // Precio: velas, niveles y marcadores
+        const p = cont.append('g').attr('clip-path', `url(#${cid}p)`);
+        for (let i = i0; i < i1; i++) {
+          const col = v.c[i] >= v.o[i] ? 'var(--color-ok)' : 'var(--color-bad)';
+          const cx = xs(v.t[i] + 30);
+          p.append('line').attr('x1', cx).attr('x2', cx).attr('y1', ys(v.h[i])).attr('y2', ys(v.l[i])).style('stroke', col);
+          p.append('rect').attr('x', cx - bw / 2).attr('width', bw).attr('y', ys(Math.max(v.o[i], v.c[i]))).attr('height', Math.max(1, Math.abs(ys(v.o[i]) - ys(v.c[i])))).style('fill', col);
+        }
+        ind.sts.forEach((c, j) => {
+          if (!c.on) return;
+          const st = sts[j], es = estilosSt[j];
+          let tramo = [], tAnt = null;
+          const pinta = (pts, t) => { if (pts.length > 1) p.append('path').attr('d', d3.line().x((d) => xs(d[0] + 30)).y((d) => ys(d[1]))(pts)).style('fill', 'none').style('stroke', t === 1 ? 'var(--color-ok)' : 'var(--color-bad)').style('stroke-width', es.w).style('opacity', es.o).style('stroke-dasharray', es.d); };
+          for (let i = Math.max(0, i0 - 1); i < Math.min(v.t.length, i1 + 1); i++) {
+            if (st.lin[i] == null) continue;
+            if (tAnt != null && st.tend[i] !== tAnt) { pinta(tramo, tAnt); tramo = []; }
+            tramo.push([v.t[i], st.lin[i]]); tAnt = st.tend[i];
+          }
+          pinta(tramo, tAnt);
+        });
+        const linea = (yy, col, dash, txt) => {
+          p.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', ys(yy)).attr('y2', ys(yy)).style('stroke', col).style('stroke-dasharray', dash).style('opacity', 0.85);
+          p.append('text').attr('x', W - m.r - 4).attr('y', ys(yy) - 3).attr('text-anchor', 'end').attr('class', 'hx-vtxt').style('fill', col).text(txt);
+        };
+        if (x && x.niveles && x.niveles.length) {
+          const tFin = Date.parse(x.salida_t) / 1000;
+          const escalera = (k, col, nombre) => {
+            const pts = x.niveles.map((n, i) => [i > 0 && k === 2 ? n[0] + 60 : n[0], n[k]]).filter((n) => n[1] != null && n[0] <= tFin);
+            if (!pts.length) return;
+            pts.push([tFin, pts[pts.length - 1][1]]);
+            p.append('path').attr('d', d3.line().curve(d3.curveStepAfter).x((d) => xs(d[0])).y((d) => ys(d[1]))(pts))
+              .style('fill', 'none').style('stroke', col).style('stroke-width', 1.75).style('stroke-dasharray', '4 2');
+            for (const [t, yy] of pts.slice(1, -1)) p.append('circle').attr('cx', xs(t)).attr('cy', ys(yy)).attr('r', 2.5).style('fill', col);
+            const [t0, y0] = pts[0], [t1, y1] = pts[pts.length - 1];
+            p.append('text').attr('x', Math.max(m.l + 4, xs(t0) + 4)).attr('y', ys(y0) - 4).attr('class', 'hx-vtxt').style('fill', col).text(nombre + ' ' + num.format(y0));
+            if (pts.length > 2) p.append('text').attr('x', Math.min(W - m.r - 4, xs(t1) + 4)).attr('y', ys(y1) - 4).attr('text-anchor', xs(t1) + 60 > W - m.r ? 'end' : 'start').attr('class', 'hx-vtxt').style('fill', col).text(num.format(y1));
+          };
+          escalera(1, 'var(--color-ok)', 'TP');
+          escalera(2, 'var(--color-bad)', 'SL');
+        } else {
+          if (x && x.tp_precio != null) linea(x.tp_precio, 'var(--color-ok)', '4 3', 'TP ' + num.format(x.tp_precio));
+          if (x && x.sl_precio != null) linea(x.sl_precio, 'var(--color-bad)', '4 3', 'SL ' + num.format(x.sl_precio));
+        }
+        linea(r.precio_entrada, 'var(--color-fg-muted)', '1 3', 'Entrada ' + num.format(r.precio_entrada));
+        const punto = (t, yy, abajo, col, txt, tam = 80) => {
+          const g = p.append('g').attr('transform', `translate(${xs(t)},${ys(yy)}) rotate(${abajo ? 180 : 0})`);
+          g.append('path').attr('d', d3.symbol().type(d3.symbolTriangle).size(tam)()).style('fill', col).style('stroke', 'var(--color-bg)').style('stroke-width', 1.5);
+          g.append('title').text(txt);
+        };
+        const entradaLado = r.lado === 'Largo' ? 'buy' : 'sell';
+        for (const e of ejecs) {
+          const esEntrada = e.side === entradaLado;
+          punto(Date.parse(e.time) / 1000, e.price, !esEntrada, 'var(--color-fg)', `${esEntrada ? 'Entrada' : 'Salida real'}: ${e.side === 'buy' ? 'compra' : 'venta'} de ${num.format(e.quantity)} a ${usd.format(e.price)}`);
+        }
+        if (x) punto(Date.parse(x.salida_t) / 1000 - 30, x.salida, true, '#a855f7', `Salida simulada (${x.motivo}) a ${usd.format(x.salida)}`, 130);
+      };
+      const ro = new ResizeObserver(() => { const w = Math.floor(marco.clientWidth); if (w && w !== W) { W = w; dibujar(); } });
+      ro.observe(marco);
+      const ley = document.createElement('p'); ley.className = 'hx-note';
+      const lz = (t, c) => { const sp = document.createElement('span'); sp.textContent = t; if (c) sp.style.color = c; ley.append(sp); };
+      lz('▲ entrada · ▼ salida real · '); lz('▼', '#a855f7'); lz(' salida simulada · Supertrend (ST1 continua, ST2 discontinua, ST3 punteada): verde alcista, rojo bajista · líneas: entrada, TP y SL' + (x && x.niveles ? ' (en escalera: cada peldaño es un escalón alcanzado)' : '') + '. Velas de 1 minuto (TradingView), hora de Madrid.');
+      const ayuda = document.createElement('p'); ayuda.className = 'hx-note hx-velas-ayuda';
+      ayuda.textContent = 'Rueda sobre el gráfico o el eje de tiempo: zoom horizontal · rueda o arrastre sobre el eje de precios: zoom vertical · arrastra el gráfico para moverte · doble clic: restablecer.';
+      box.append(ley, ayuda);
+      return box;
+    };
+    const todas = dash.data('todas');
+    const ejec = todas.status === 'ok' && todas.data ? todas.data : [];
+    const sim = !!importe();
+    const kv = (box, k, v, cls) => { const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = v; if (cls) b.className = cls; d.append(a, b); box.append(d); return b; };
+    const h3 = (box, txt) => { const h = document.createElement('h3'); h.textContent = txt; box.append(h); };
+    const durTxt = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440 * 10) / 10} días`);
+    const detalle = (r) => {
+      const tr = document.createElement('tr'); tr.className = 'hx-det';
+      const td = document.createElement('td'); td.colSpan = tpOn ? 13 : 11; tr.append(td);
+      const g = document.createElement('div'); g.className = 'hx-det-grid'; td.append(g);
+      h3(g, 'Operación real');
+      kv(g, 'Apertura', fechaHora.format(new Date(r.abre)));
+      kv(g, 'Cierre', fechaHora.format(new Date(r.cierre)));
+      kv(g, 'Duración', durTxt(r.duracion_min));
+      kv(g, 'Lado', r.lado);
+      kv(g, 'Acciones', num.format(r.acciones));
+      kv(g, 'Precio medio de entrada', usd.format(r.precio_entrada));
+      kv(g, 'Precio medio de salida', r.precio_salida == null ? '—' : usd.format(r.precio_salida));
+      kv(g, 'Importe invertido', usd.format(r.importe_real));
+      kv(g, 'Ejecuciones', num.format(r.ejecuciones));
+      kv(g, 'Comisiones pagadas', usd.format(r.comisiones_reales) + ' (' + pct.format(r.comisiones_reales / r.importe_real * 100) + ' %)');
+      signo(kv(g, 'P&L sin comisiones', usd.format(r.pl_real_sin_comisiones)), r.pl_real_sin_comisiones);
+      signo(kv(g, 'P&L con comisiones', usd.format(r.pl_real)), r.pl_real);
+      signo(kv(g, 'Rendimiento bruto', num.format(r.rendimiento_bruto) + ' %'), r.rendimiento_bruto);
+      const rn = Math.round(r.pl_real / r.importe_real * 10000) / 100;
+      signo(kv(g, 'Rendimiento neto', num.format(rn) + ' %'), rn);
+      if (sim) {
+        h3(g, `Simulación con ${usd.format(r.importe)}`);
+        kv(g, 'Acciones simuladas', num.format(r.acciones_simuladas));
+        kv(g, 'Comisión por orden', usd.format(r.comision_orden_simulada));
+        kv(g, 'Comisiones simuladas (2 órdenes)', usd.format(r.comisiones_simuladas) + ' (' + pct.format(r.comisiones_simuladas / r.importe * 100) + ' %)');
+        signo(kv(g, 'P&L simulado sin comisiones', usd.format(r.pl_simulado_sin_comisiones)), r.pl_simulado_sin_comisiones);
+        signo(kv(g, 'P&L simulado con comisiones', usd.format(r.pl_simulado)), r.pl_simulado);
+        const rs = Math.round(r.pl_simulado / r.importe * 10000) / 100;
+        signo(kv(g, 'Rendimiento simulado neto', num.format(rs) + ' %'), rs);
+      }
+      const lista = ejec.filter((e) => e.symbol === r.symbol && e.time >= r.abre && e.time <= r.cierre).slice().reverse();
+      const x = tpMap.get(r.id);
+      if (x) {
+        h3(g, `${nombreSim()} (${tpslTxt()})`);
+        kv(g, 'Motivo', x.motivo);
+        kv(g, 'Hora de salida', fechaHora.format(new Date(x.salida_t)));
+        kv(g, 'Precio de salida', usd.format(x.salida));
+        kv(g, 'Acciones', num.format(x.acciones));
+        if (x.tp_precio != null) kv(g, esEsc() ? 'TP final' : 'Nivel TP', usd.format(x.tp_precio));
+        if (x.sl_precio != null) kv(g, esEsc() ? 'SL final' : 'Nivel SL', usd.format(x.sl_precio));
+        if (esEsc()) {
+          kv(g, 'Escalones alcanzados', num.format(x.escalones));
+          if (x.tp_inicial != null) kv(g, 'TP inicial', usd.format(x.tp_inicial));
+          if (x.sl_inicial != null) kv(g, 'SL inicial', usd.format(x.sl_inicial));
+        }
+        kv(g, 'Comisiones simuladas', usd.format(x.comisiones));
+        signo(kv(g, 'P&L sin comisiones', usd.format(x.pl_sin_comisiones)), x.pl_sin_comisiones);
+        signo(kv(g, 'P&L con comisiones', usd.format(x.pl_con_comisiones)), x.pl_con_comisiones);
+        const dif = Math.round((x.pl - r.pl) * 100) / 100;
+        signo(kv(g, 'Diferencia frente a tu salida', usd.format(dif)), dif);
+      }
+      const v = velasDias[r.symbol + '|' + fNY.format(new Date(r.abre))];
+      if (v) td.append(grafico(r, x, v, lista));
+      else { const n = document.createElement('p'); n.className = 'hx-note'; n.textContent = 'Sin velas de 1 minuto para este día: solo hay desde el 9 nov 2026.'; td.append(n); }
+      if (lista.length) {
+        const wrap = document.createElement('div'); wrap.className = 'hx-scroll'; wrap.style.minHeight = '0';
+        const t = document.createElement('table'); t.className = 'hx-t';
+        const head = document.createElement('tr');
+        for (const [txt, n] of [['Ejecución', 0], ['Lado', 0], ['Cantidad', 1], ['Precio', 1], ['Comisión', 1], ['% com.', 1], ['P&L realizado', 1]]) { const th = document.createElement('th'); th.textContent = txt; if (n) th.className = 'n'; head.append(th); }
+        const th0 = document.createElement('thead'); th0.append(head);
+        const tb2 = document.createElement('tbody');
+        for (const e of lista) {
+          const x = document.createElement('tr');
+          const c = (txt, cls) => { const y = document.createElement('td'); y.textContent = txt; if (cls) y.className = cls; x.append(y); return y; };
+          c(fechaHora.format(new Date(e.time)));
+          const l = c(e.side === 'buy' ? 'Compra' : 'Venta', 'hx-side'); l.classList.add(e.side === 'buy' ? 'hx-pos' : 'hx-neg');
+          c(num.format(e.quantity), 'n'); c(usd.format(e.price), 'n'); c(usd.format(e.commission), 'n'); c(pct.format(e.commission_pct) + ' %', 'n hx-muted');
+          const p = c(e.realized_pl === 0 ? '—' : usd.format(e.realized_pl), 'n'); signo(p, e.realized_pl);
+          tb2.append(x);
+        }
+        t.append(th0, tb2); wrap.append(t); td.append(wrap);
+      }
+      return tr;
+    };
+    const out = [];
+    for (const r of rows.slice(0, window.hxCiclos)) {
+      const tr = document.createElement('tr');
+      tr.dataset.key = r.id;
+      tr.className = 'hx-exp';
+      tr.tabIndex = 0;
+      const abierta = window.hxAbiertas.has(r.id);
+      tr.setAttribute('aria-expanded', String(abierta));
+      const td = (txt, cls) => { const x = document.createElement('td'); x.textContent = txt; if (cls) x.className = cls; tr.append(x); return x; };
+      td(fechaHora.format(new Date(r.cierre)));
+      td(r.symbol);
+      td(r.lado, 'hx-side');
+      td(usd.format(r.importe), 'n');
+      td(usd.format(r.comisiones), 'n');
+      td(pct.format(r.comisiones_pct) + ' %', 'n hx-muted');
+      const rd = td(num.format(r.rendimiento) + ' %', 'n'); signo(rd, r.rendimiento);
+      const pl = td(usd.format(r.pl), 'n'); signo(pl, r.pl);
+      const tdNiv = td(window.hxNivel && window.hxNivel[r.id] > 0 ? num.format(window.hxNivel[r.id]) : '-', 'n hx-muted'); tdNiv.dataset.nivel = r.id;
+      const tdFe = td('', 'hx-fe'); const cbFe = document.createElement('input'); cbFe.type = 'checkbox'; cbFe.checked = !!r.fuera_estrategia;
+      cbFe.setAttribute('aria-label', 'Fuera de estrategia: ' + r.symbol + ' ' + fechaHora.format(new Date(r.cierre)));
+      cbFe.addEventListener('click', (ev) => ev.stopPropagation()); cbFe.addEventListener('keydown', (ev) => ev.stopPropagation());
+      cbFe.addEventListener('change', () => window.marcarFuera(r.id, cbFe.checked)); tdFe.append(cbFe);
+      if (tpOn) {
+        const x = tpMap.get(r.id);
+        td(x ? x.motivo : '—', 'hx-muted');
+        const y = td(x ? usd.format(x.pl) : '—', 'n'); if (x) signo(y, x.pl);
+      }
+      const incluida = !exclSet.has(r.id);
+      if (!incluida) tr.classList.add('hx-excl');
+      const tdInc = td('', 'hx-inc');
+      const bInc = document.createElement('button'); bInc.type = 'button'; bInc.className = 'hx-incl';
+      bInc.setAttribute('aria-pressed', String(incluida));
+      bInc.setAttribute('aria-label', (incluida ? 'Excluir' : 'Incluir') + ' la operación de ' + r.symbol + ' cerrada el ' + fechaHora.format(new Date(r.cierre)));
+      bInc.title = incluida ? 'Incluida en el P&L: pulsa para quitarla' : 'Excluida del P&L: pulsa para volver a incluirla';
+      bInc.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const lista = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
+        if (lista.has(r.id)) lista.delete(r.id); else lista.add(r.id);
+        setP({excl: lista.size ? [...lista] : null});
+      });
+      bInc.addEventListener('keydown', (ev) => ev.stopPropagation());
+      tdInc.append(bInc);
+      const alternar = () => { if (window.hxAbiertas.has(r.id)) window.hxAbiertas.delete(r.id); else window.hxAbiertas.add(r.id); dash.draw('ciclos-filas'); };
+      tr.addEventListener('click', alternar);
+      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternar(); } });
+      out.push(tr);
+      if (abierta) out.push(detalle(r));
+    }
+    tb.replaceChildren(...out);
+  });
+  dash.draw('ciclos-mas', (el) => {
+    const c = dash.data('ciclos');
+    const rows = c.status === 'ok' && c.data ? c.data.filter((r) => !window.hxFiltro || r.symbol === window.hxFiltro) : null;
+    if (!rows || rows.length <= window.hxCiclos) { el.replaceChildren(); return; }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hx-more'; b.textContent = `Mostrar 300 más (${num.format(window.hxCiclos)} de ${num.format(rows.length)})`;
+    b.addEventListener('click', () => { window.hxCiclos += 300; dash.draw('ciclos-filas'); dash.draw('ciclos-mas'); });
+    const w = document.createElement('div'); w.style.display = 'grid'; w.append(b);
+    el.replaceChildren(w);
+  });
+
+  dash.draw('filtro', (sel) => {
+    const t = dash.data('todas');
+    const simbolos = t.status === 'ok' && t.data ? [...new Set(t.data.map((r) => r.symbol))].sort() : [];
+    sel.replaceChildren(new Option('Todos los símbolos', ''), ...simbolos.map((s) => new Option(s, s)));
+    if (!simbolos.includes(window.hxFiltro)) window.hxFiltro = '';
+    sel.value = window.hxFiltro;
+    sel.onchange = () => { window.hxFiltro = sel.value; window.hxMostrar = 300; window.hxCiclos = 300; dash.draw('filas'); dash.draw('mas'); dash.draw('ciclos-filas'); dash.draw('ciclos-mas'); };
+  });
+
+  window.marcarFuera = (id, si) => { const l = new Set(Array.isArray(dash.params().fuera_est) ? dash.params().fuera_est : []); if (si) l.add(id); else l.delete(id); setP({fuera_est: l.size ? [...l] : null}); };
+  const visibles = () => {
+    const t = dash.data('todas');
+    if (t.status !== 'ok' || !t.data) return null;
+    const {desde, hasta, primera, estr} = dash.params();
+    let cs = null;
+    if (primera === 'si' || estr) { const c = dash.data('ciclos'); cs = c.status === 'ok' && c.data ? c.data : []; }
+    return t.data.filter((r) => (!desde || r.dia >= desde) && (!hasta || r.dia <= hasta) && (!window.hxFiltro || r.symbol === window.hxFiltro)
+      && (!cs || cs.some((c) => c.symbol === r.symbol && r.time >= c.abre && r.time <= c.cierre)));
+  };
+
+  dash.draw('filas', (tb) => {
+    const t = dash.data('todas');
+    if (t.status !== 'loading') tb.classList.remove('dash-skeleton');
+    const fila = (txt) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 11; td.className = 'hx-msg'; td.textContent = txt; tr.append(td); return tr; };
+    if (t.status === 'error') { tb.replaceChildren(fila('No se pudo cargar el historial.')); return; }
+    const rows = visibles();
+    if (!rows) { tb.replaceChildren(); return; }
+    if (!rows.length) { tb.replaceChildren(fila('No hay operaciones con estos filtros.')); return; }
+    tb.replaceChildren(...rows.slice(0, window.hxMostrar).map((r) => {
+      const tr = document.createElement('tr');
+      tr.dataset.key = r.id;
+      const td = (txt, cls) => { const c = document.createElement('td'); c.textContent = txt; if (cls) c.className = cls; tr.append(c); return c; };
+      const d = new Date(r.time);
+      td(isNaN(d) ? String(r.time) : fechaHora.format(d));
+      td(r.symbol);
+      const lado = td(r.side === 'buy' ? 'Compra' : r.side === 'sell' ? 'Venta' : String(r.side), 'hx-side');
+      lado.classList.add(r.side === 'buy' ? 'hx-pos' : 'hx-neg');
+      td(num.format(r.quantity), 'n');
+      td(usd.format(r.price), 'n');
+      const pl = td(r.realized_pl === 0 ? '—' : usd.format(r.realized_pl), 'n');
+      signo(pl, r.realized_pl);
+      td(usd.format(r.commission), 'n');
+      td(pct.format(r.commission_pct) + ' %', 'n hx-muted');
+      return tr;
+    }));
+  });
+
+  dash.draw('mas', (el) => {
+    const rows = visibles();
+    if (!rows || rows.length <= window.hxMostrar) { el.replaceChildren(); return; }
+    const p = document.createElement('p'); p.className = 'hx-sub'; p.style.textAlign = 'center';
+    p.textContent = `Mostrando ${num.format(window.hxMostrar)} de ${num.format(rows.length)} operaciones`;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hx-more'; b.textContent = 'Mostrar 300 más';
+    b.addEventListener('click', () => { window.hxMostrar += 300; dash.draw('filas'); dash.draw('mas'); });
+    const w = document.createElement('div'); w.style.display = 'grid'; w.style.gap = '8px'; w.append(p, b);
+    el.replaceChildren(w);
+  });
+}
+</script>
+
+</body>
+</html>
