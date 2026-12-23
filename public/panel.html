@@ -154,6 +154,7 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
   </style>
   <section class="hx-kpis" id="resumen" data-embeddable>
     <div class="hx-kpi" id="kpi-pl"><p data-draw="k-pl-label">—</p><strong data-draw="k-pl" class="dash-skeleton" data-source="resumen" data-field="pl_realizado" data-row="0">—</strong></div>
+    <div class="hx-kpi" id="kpi-completas"><p>Operaciones completas</p><strong data-draw="k-completas" class="dash-skeleton" data-source="ciclos">—</strong></div>
     <div class="hx-kpi" id="kpi-ops"><p data-draw="k-ops-label">—</p><strong data-draw="k-ops" class="dash-skeleton" data-source="resumen" data-field="operaciones" data-row="0">—</strong></div>
     <div class="hx-kpi" id="kpi-acierto"><p>Cierres ganadores</p><strong data-draw="k-acierto" class="dash-skeleton" data-source="resumen" data-field="acierto" data-row="0">—</strong></div>
     <div class="hx-kpi" id="kpi-com"><p data-draw="k-com-label">—</p><strong data-draw="k-com" class="dash-skeleton" data-source="resumen" data-field="comisiones" data-row="0">—</strong></div>
@@ -842,6 +843,13 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
   const esEsc = () => dash.params().modo === 'esc';
   const nombreSim = () => (esEsc() ? 'Ejecución simulada TP/SL escalones' : 'Ejecución simulada TP/SL simple');
   const tpslTxt = () => { const c = cfgSim() || {}; const u = c.unidad === 'usd'; const f = (v) => (u ? usd.format(v) : num.format(v) + ' %'); const x = []; if (c.esc && +c.paso > 0) { x.push('escalón ' + f(+c.paso)); x.push('SL tras ' + Math.max(1, Math.round(+c.retraso || 1))); } if (+c.tp > 0) x.push('TP ' + f(+c.tp)); if (+c.sl > 0) x.push('SL ' + f(+c.sl)); if (+c.tmax > 0) x.push('máx. ' + c.tmax + ' min'); return x.join(' · '); };
+  dash.draw('k-completas', (el) => {
+    const c = dash.data('ciclos');
+    if (c.status === 'loading') return;
+    if (c.status !== 'ok' || !c.data) { el.textContent = '—'; return; }
+    const excl = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
+    el.textContent = String(c.data.filter((x) => !excl.has(x.id)).length);
+  });
   dash.draw('k-ops-label', (el) => { el.textContent = tpslOn() ? 'Operaciones con velas' : importe() ? 'Operaciones simuladas' : 'Ejecuciones'; });
   dash.draw('k-com-label', (el) => { el.textContent = tpslOn() || importe() ? 'Comisiones simuladas' : 'Comisiones'; });
   dash.draw('l-ops-txt', (el) => { el.textContent = tpslOn() ? 'operaciones con salida TP/SL' : importe() ? 'operaciones simuladas' : 'ejecuciones'; });
