@@ -13,6 +13,7 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
 .dash-skeleton{opacity:.55}
 body:has(.hx-claro){background:#e8ecef;color-scheme:light}
 body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
+@media (max-width:700px){body{padding:6px}}
 #panel-aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0f0f;color:#ffd7d7;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font:13px system-ui;z-index:50}
 #panel-aviso[hidden]{display:none}
 </style>
@@ -83,6 +84,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   .hx-presets button{font:inherit;font-size:12px;height:24px;padding:0 9px;border-radius:4px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);cursor:pointer}
   .hx-presets button[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
   .hx-toggle{display:inline-flex;justify-self:start;border:1px solid var(--color-border-line);border-radius:5px;padding:2px;gap:2px}
+  .hx-grupo{display:inline-flex;align-items:center;gap:8px}
   .hx-tlbl{font-size:12px;color:var(--color-fg-muted);margin-right:-4px}
   .hx-com{font:inherit;font-size:12px;height:22px;padding:0 9px;border:0;border-radius:3px;background:transparent;color:var(--color-fg-muted);cursor:pointer}
   .hx-com[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg)}
@@ -98,18 +100,22 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
         <button type="button" class="hx-com hx-dia" data-p="primera" aria-pressed="false">1ª operación</button>
       </div>
       <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-grupo">
       <span class="hx-tlbl">Estrategia:</span>
       <div class="hx-toggle" role="group" aria-label="Estrategia">
         <button type="button" class="hx-com hx-estr" data-e="" aria-pressed="true">Todas</button>
         <button type="button" class="hx-com hx-estr" data-e="dentro" aria-pressed="false">Dentro</button>
         <button type="button" class="hx-com hx-estr" data-e="fuera" aria-pressed="false">Fuera</button>
       </div>
+      </span>
       <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-grupo">
       <span class="hx-tlbl">Comisiones:</span>
       <div class="hx-toggle" role="group" aria-label="Comisiones">
         <button type="button" class="hx-com" data-modo="con" aria-pressed="true">Sí</button>
         <button type="button" class="hx-com" data-modo="sin" aria-pressed="false">No</button>
       </div>
+      </span>
       <span class="hx-sep" aria-hidden="true"></span>
       <label class="hx-field" for="sim-importe"><span>Importe simulado</span>
         <input id="sim-importe" type="number" inputmode="decimal" min="1" step="100" placeholder="Real" aria-describedby="sim-ayuda">
@@ -346,6 +352,25 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 @media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx:not(.hx-oscuro){ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
 :root[data-theme=light] .hx:not(.hx-oscuro), .hx.hx-claro{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
 
+/* Móvil y pantallas estrechas */
+.hx > *, .hx section, .hx .hx-range > *, .hx .hx-card > *, .hx .hx-filas > *{min-width:0}
+@media (max-width:700px){
+  .hx{padding:14px 12px;border-radius:18px;gap:14px}
+  .hx .hx-top{padding-right:72px}
+  .hx .hx-h{font-size:clamp(22px,8.5vw,34px);overflow-wrap:anywhere}
+  .hx .hx-acciones{top:12px;right:12px}
+  .hx .hx-range,.hx .hx-card{padding:12px;border-radius:16px}
+  .hx .hx-toolbar{gap:8px}
+  .hx .hx-sep{display:none}
+  .hx .hx-presets{gap:6px}
+  .hx .hx-presets button,.hx .hx-com{font-size:12px;height:28px;padding:0 10px}
+  .hx .hx-fila .hx-lbl{white-space:normal;font-size:15px}
+  .hx .hx-field input{width:84px}
+  .hx .hx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hx .hx-kpi strong{font-size:22px;overflow-wrap:anywhere}
+  .hx .hx-bar{gap:8px}
+  .hx .hx-tv{height:60vh}
+}
 /* Subtexto de una cifra */
 .hx .hx-kpi-sub{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--color-fg-muted)}
 /* Plegado de operaciones y visor TradingView */
