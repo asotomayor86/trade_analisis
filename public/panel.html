@@ -84,7 +84,8 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   .hx-presets button{font:inherit;font-size:12px;height:24px;padding:0 9px;border-radius:4px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);cursor:pointer}
   .hx-presets button[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
   .hx-toggle{display:inline-flex;justify-self:start;border:1px solid var(--color-border-line);border-radius:5px;padding:2px;gap:2px}
-  .hx-grupo{display:inline-flex;align-items:center;gap:8px}
+  .hx-grupo{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .hx .hx-presets button:disabled,.hx .hx-com.hx-gris{opacity:.35;cursor:not-allowed;transform:none!important;box-shadow:none}
   .hx-tlbl{font-size:12px;color:var(--color-fg-muted);margin-right:-4px}
   .hx-com{font:inherit;font-size:12px;height:22px;padding:0 9px;border:0;border-radius:3px;background:transparent;color:var(--color-fg-muted);cursor:pointer}
   .hx-com[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg)}
@@ -93,12 +94,18 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   </style>
   <section class="hx-range" id="rango-fechas">
     <div class="hx-toolbar">
+      <span class="hx-grupo">
+      <span class="hx-tlbl">Fechas:</span>
       <div class="hx-presets" data-draw="presets" data-source="todas velas"></div>
+      </span>
       <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-grupo">
+      <span class="hx-tlbl">Momento:</span>
       <div class="hx-toggle" role="group" aria-label="Operaciones del día">
         <button type="button" class="hx-com hx-dia" data-p="todas" aria-pressed="true">Todas</button>
         <button type="button" class="hx-com hx-dia" data-p="primera" aria-pressed="false">1ª operación</button>
       </div>
+      </span>
       <span class="hx-sep" aria-hidden="true"></span>
       <span class="hx-grupo">
       <span class="hx-tlbl">Estrategia:</span>
@@ -114,6 +121,14 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       <div class="hx-toggle" role="group" aria-label="Comisiones">
         <button type="button" class="hx-com" data-modo="con" aria-pressed="true">Sí</button>
         <button type="button" class="hx-com" data-modo="sin" aria-pressed="false">No</button>
+      </div>
+      </span>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-grupo">
+      <span class="hx-tlbl">Detalle:</span>
+      <div class="hx-toggle" role="group" aria-label="Detalle de velas">
+        <button type="button" class="hx-com hx-velas-f" data-v="con" aria-pressed="false">Con velas</button>
+        <button type="button" class="hx-com hx-velas-f" data-v="" aria-pressed="true">Sin velas</button>
       </div>
       </span>
       <span class="hx-sep" aria-hidden="true"></span>
@@ -133,7 +148,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     </div>
     <div class="hx-toolbar hx-fila" id="fila-simple" data-fila="simple">
       <button type="button" class="hx-sel" data-fila="simple" aria-pressed="false" aria-label="Activar la ejecución simulada TP/SL simple"></button>
-      <span class="hx-lbl">Ejecución simulada TP/SL simple</span>
+      <span class="hx-lbl">EjecuciónSim TP/SL Simple</span>
       <div class="hx-toggle" role="group" aria-label="Unidad de TP y SL (simple)">
         <button type="button" class="hx-com hx-unidad" data-k="unidad" data-u="pct" aria-pressed="true">%</button>
         <button type="button" class="hx-com hx-unidad" data-k="unidad" data-u="usd" aria-pressed="false">$</button>
@@ -145,7 +160,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     </div>
     <div class="hx-toolbar hx-fila" id="fila-escalones" data-fila="esc">
       <button type="button" class="hx-sel" data-fila="esc" aria-pressed="false" aria-label="Activar la ejecución simulada TP/SL escalones"></button>
-      <span class="hx-lbl">Ejecución simulada TP/SL escalones</span>
+      <span class="hx-lbl">EjecuciónSim TP/SL Steps</span>
       <div class="hx-toggle" role="group" aria-label="Unidad de TP y SL (escalones)">
         <button type="button" class="hx-com hx-unidad" data-k="unidad_e" data-u="pct" aria-pressed="true">%</button>
         <button type="button" class="hx-com hx-unidad" data-k="unidad_e" data-u="usd" aria-pressed="false">$</button>
@@ -511,7 +526,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 
   dash.calc('tpsl', {
     inputs: ['ciclos', 'velas'],
-    title: 'Ejecución simulada TP/SL (simple o escalones)',
+    title: 'EjecuciónSim TP/SL (simple o escalones)',
     description: 'Para cada operación completa con velas de 1 minuto: entra al precio medio real de entrada, ignora la salida real y recorre las velas desde la siguiente a la de entrada. Sale en el stop loss o el take profit (en % del precio de entrada o en $ de P&L de la operación); si una vela toca los dos, cuenta el stop loss; si la vela abre más allá del nivel, sale a su apertura. En modo escalones, en cada vela se mira primero el SL vigente; después, cada escalón que el máximo (o mínimo, en cortos) de la vela alcanza sube el TP un escalón y el SL también, salvo en los primeros si «SL tras» es mayor que 1 (con 2, el SL empieza a subir en el segundo escalón), porque el precio pasa por el escalón antes de llegar al TP; luego se mira el TP ya subido. El SL subido vale desde la vela siguiente. Si no salta ninguno, sale al abrir la vela del tiempo máximo o al cierre de la sesión. Acciones = las reales o las del importe simulado. Comisiones: tarifa Fixed de IBKR en la entrada y en la salida (0,005 $/acción, mínimo 1 $, máximo 1 % por orden).',
     fn: (ciclos, velas) => {
       const p = dash.params();
@@ -599,7 +614,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
       const fuera = ciclosTodos.filter((c) => excl.has(c.id));
       const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
-      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr) && !enCiclo(t, ciclos));
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas) && !enCiclo(t, ciclos));
       if (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false) {
         return [{
           operaciones: tpsl.length,
@@ -644,7 +659,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
       const fuera = ciclosTodos.filter((c) => excl.has(c.id));
       const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
-      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr) && !enCiclo(t, ciclos));
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas) && !enCiclo(t, ciclos));
       const base = (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false)
         ? tpsl.map((c) => ({dia: c.dia, con: c.pl_con_comisiones, sin: c.pl_sin_comisiones}))
         : sim
@@ -658,10 +673,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 
 
   dash.calc('ciclos', {
-    inputs: ['todas'],
+    inputs: ['todas', 'velas'],
     title: 'Operaciones completas',
     description: 'Empareja compras y ventas de cada símbolo por orden de llegada (FIFO) desde que se abre la posición hasta que vuelve a cero, y se queda con las cerradas dentro del rango; con «Estrategia», solo las dentro o fuera de estrategia (fuera_estrategia); con «1ª operación», solo la primera que se abrió cada día (hora de Madrid). Rendimiento bruto = P&L antes de comisiones / importe invertido al abrir. Las columnas importe, comisiones, pl y rendimiento (pl / importe) son las reales o, con importe simulado, las simuladas; pl y rendimiento van con o sin comisiones según el selector. Con importe simulado: P&L simulado = rendimiento × importe, menos dos órdenes (entrada y salida) con la tarifa de IBKR: 0,005 $/acción, mínimo 1 $, máximo 1 % del importe.',
-    fn: (todas) => {
+    fn: (todas, velasArch) => {
       const p = dash.params();
       const imp = +p.importe > 0 ? +p.importe : null;
       const r2 = (v) => Math.round(v * 100) / 100;
@@ -727,6 +742,13 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
         for (const c of out) c.primera_del_dia = idsPr.has(c.id);
       }
       // Estrategia: operaciones marcadas «fuera de estrategia»
+      // Detalle «Con velas»: solo operaciones de días con velas de 1 minuto guardadas
+      if (p.velas === 'con') {
+        const claves = new Set(Object.keys((velasArch && velasArch.dias) || {}));
+        const fNY = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'});
+        const conV = out.filter((c) => claves.has(c.symbol + '|' + fNY.format(new Date(c.abre))));
+        out.splice(0, out.length, ...conV);
+      }
       const fueraEst = new Set(Array.isArray(p.fuera_est) ? p.fuera_est : []);
       let res = p.estr === 'dentro' ? out.filter((c) => !fueraEst.has(c.id)) : p.estr === 'fuera' ? out.filter((c) => fueraEst.has(c.id)) : out;
       for (const c of res) c.fuera_estrategia = fueraEst.has(c.id);
@@ -837,10 +859,20 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     el.replaceChildren(a, s, b);
   });
 
+  // Primer día con velas de 1 minuto (las velas solo existen desde entonces)
+  const primerDiaVelas = () => {
+    const v = dash.data('velas');
+    if (v.status !== 'ok' || !v.data || !v.data.dias) return null;
+    const ds = Object.keys(v.data.dias).map((k) => k.split('|')[1]).sort();
+    return ds[0] || null;
+  };
   const aplicar = (desde, hasta) => {
     const d = dias();
     window.hxMostrar = 300;
-    setP({desde: desde === d[0] ? null : desde, hasta: hasta === d[d.length - 1] ? null : hasta});
+    const pv = primerDiaVelas();
+    const cambios = {desde: desde === d[0] ? null : desde, hasta: hasta === d[d.length - 1] ? null : hasta};
+    if (dash.params().velas === 'con' && (!pv || desde < pv)) cambios.velas = null; // el periodo incluye días sin velas
+    setP(cambios);
   };
 
   dash.draw('slider', {
@@ -899,13 +931,14 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     opciones.push(['Ayer', ayer, ayer], ['Hoy', hoy, hoy]);
     const vv = dash.data('velas');
     const diasVelas = vv.status === 'ok' && vv.data && vv.data.dias ? Object.keys(vv.data.dias).map((k) => k.split('|')[1]).sort() : [];
-    if (diasVelas.length) opciones.push(['Con velas', diasVelas[0], ultimo]);
     el.replaceChildren(...opciones.map(([txt, a, b]) => {
       let desde = d.find((x) => x >= a) || d[0];
       let hasta = d[0]; for (const x of d) if (x <= b) hasta = x;
       if (!d.some((x) => x >= a && x <= b)) { desde = a; hasta = b; } // sin operaciones ese día: rango exacto (vacío)
       const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = txt;
       btn.setAttribute('aria-pressed', String(desde === r.desde && hasta === r.hasta));
+      const pv = diasVelas[0];
+      if (dash.params().velas === 'con' && (!pv || desde < pv)) { btn.disabled = true; btn.title = 'Este periodo incluye días sin velas'; }
       btn.addEventListener('click', () => aplicar(desde, hasta));
       return btn;
     }));
@@ -970,7 +1003,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   const cfgSim = () => { const p = dash.params(); return p.modo === 'esc' ? {tp: p.tp_e, sl: p.sl_e, tmax: p.tmax_e, unidad: p.unidad_e, paso: p.paso, retraso: p.retraso, esc: true} : p.modo === 'simple' ? {tp: p.tp, sl: p.sl, tmax: p.tmax, unidad: p.unidad} : null; };
   const tpslOn = () => { const c = cfgSim(); return !!c && (+c.tp > 0 || +c.sl > 0 || +c.tmax > 0); };
   const esEsc = () => dash.params().modo === 'esc';
-  const nombreSim = () => (esEsc() ? 'Ejecución simulada TP/SL escalones' : 'Ejecución simulada TP/SL simple');
+  const nombreSim = () => (esEsc() ? 'EjecuciónSim TP/SL Steps' : 'EjecuciónSim TP/SL Simple');
   const tpslTxt = () => { const c = cfgSim() || {}; const u = c.unidad === 'usd'; const f = (v) => (u ? usd.format(v) : num.format(v) + ' %'); const x = []; if (c.esc && +c.paso > 0) { x.push('escalón ' + f(+c.paso)); x.push('SL tras ' + Math.max(1, Math.round(+c.retraso || 1))); } if (+c.tp > 0) x.push('TP ' + f(+c.tp)); if (+c.sl > 0) x.push('SL ' + f(+c.sl)); if (+c.tmax > 0) x.push('máx. ' + c.tmax + ' min'); return x.join(' · '); };
   dash.draw('tv', (el) => {
     const t = dash.data('todas');
@@ -1174,7 +1207,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     const r = window.hxOpt;
     if (!r) { el.replaceChildren(); return; }
     if (r.error) { el.textContent = 'No se pudo calcular la optimización.'; return; }
-    if (!r.n) { el.textContent = 'No hay operaciones con velas en el rango elegido: prueba con «Con velas».'; return; }
+    if (!r.n) { el.textContent = 'No hay operaciones con velas en el rango elegido: prueba con «Detalle: Con velas».'; return; }
     const f = (v) => (v ? (r.enUsd ? usd.format(v) : num.format(v) + ' %') : 'sin');
     const a = document.createElement('span'); a.textContent = 'Mejor combinación en el periodo: ';
     a.textContent = r.tipo === 'esc' ? 'Mejor combinación de escalones en el periodo: ' : 'Mejor combinación simple en el periodo: ';
@@ -1185,12 +1218,29 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   });
 
   for (const b of document.querySelectorAll('.hx-unidad')) b.addEventListener('click', () => setP({[b.dataset.k]: b.dataset.u === 'usd' ? 'usd' : null}));
+  for (const b of document.querySelectorAll('.hx-velas-f')) b.addEventListener('click', () => {
+    window.hxCiclos = 300; window.hxMostrar = 300;
+    const cambios = {velas: b.dataset.v || null};
+    // Con velas: si el periodo empieza antes de las velas, el slider pasa al periodo con velas
+    const pv = primerDiaVelas();
+    if (cambios.velas && pv && rango().desde < pv) { cambios.desde = pv; if (rango().hasta < pv) cambios.hasta = null; }
+    setP(cambios);
+  });
   for (const b of document.querySelectorAll('.hx-estr')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({estr: b.dataset.e || null}); });
   for (const b of document.querySelectorAll('.hx-dia')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({primera: b.dataset.p === 'primera' ? 'si' : null}); });
   dash.onData(() => {
     const p = dash.params();
     for (const b of document.querySelectorAll('.hx-unidad')) b.setAttribute('aria-pressed', String((b.dataset.u === 'usd') === (p[b.dataset.k] === 'usd')));
     for (const th of document.querySelectorAll('.hx-coltp')) th.hidden = !tpslOn();
+    {
+      // «Con velas» solo se puede usar si todo el periodo elegido tiene velas
+      const pv = primerDiaVelas(), ok = !!pv && rango().desde >= pv;
+      if (p.velas === 'con' && pv && !ok) setP({velas: null});
+      for (const b of document.querySelectorAll('.hx-velas-f')) {
+        b.setAttribute('aria-pressed', String((b.dataset.v || null) === (p.velas || null)));
+        if (b.dataset.v === 'con') { b.classList.toggle('hx-gris', !ok); b.title = ok ? '' : 'El periodo elegido incluye días sin velas. Púlsalo para pasar al periodo con velas (desde ' + fmtDia(pv) + ')'; }
+      }
+    }
     for (const b of document.querySelectorAll('.hx-estr')) b.setAttribute('aria-pressed', String((b.dataset.e || null) === (p.estr || null)));
     for (const b of document.querySelectorAll('.hx-dia')) b.setAttribute('aria-pressed', String((b.dataset.p === 'primera') === (p.primera === 'si')));
     for (const b of document.querySelectorAll('.hx-sel')) b.setAttribute('aria-pressed', String((p.modo || 'real') === b.dataset.fila));
@@ -1751,9 +1801,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   const visibles = () => {
     const t = dash.data('todas');
     if (t.status !== 'ok' || !t.data) return null;
-    const {desde, hasta, primera, estr} = dash.params();
+    const {desde, hasta, primera, estr, velas} = dash.params();
     let cs = null;
-    if (primera === 'si' || estr) { const c = dash.data('ciclos'); cs = c.status === 'ok' && c.data ? c.data : []; }
+    if (primera === 'si' || estr || velas) { const c = dash.data('ciclos'); cs = c.status === 'ok' && c.data ? c.data : []; }
     return t.data.filter((r) => (!desde || r.dia >= desde) && (!hasta || r.dia <= hasta) && (!window.hxFiltro || r.symbol === window.hxFiltro)
       && (!cs || cs.some((c) => c.symbol === r.symbol && r.time >= c.abre && r.time <= c.cierre)));
   };
