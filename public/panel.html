@@ -211,6 +211,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
           <th data-field="pl" class="n"><span data-draw="h-pl">—</span></th>
           <th class="n">Nivel</th>
           <th title="Fuera de estrategia">Fuera estr.</th>
+          <th title="Primera operación del día">1ª op.</th>
           <th data-field="motivo" data-source="tpsl" class="hx-coltp">Salida TP/SL</th>
           <th data-field="pl" data-source="tpsl" class="n hx-coltp"><span data-draw="h-pltp">—</span></th>
           <th class="hx-colinc">Incluir</th>
@@ -683,6 +684,14 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
         }
       }
       // «Primera operación»: solo la primera operación completa abierta cada día (hora de Madrid)
+      // Primera operación de cada día (hora de Madrid), sobre todas las operaciones
+      {
+        const fD = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'});
+        const pr = new Map();
+        for (const c of out) { const d = fD.format(new Date(c.abre)); const y = pr.get(d); if (!y || c.abre < y.abre) pr.set(d, c); }
+        const idsPr = new Set([...pr.values()].map((c) => c.id));
+        for (const c of out) c.primera_del_dia = idsPr.has(c.id);
+      }
       // Estrategia: operaciones marcadas «fuera de estrategia»
       const fueraEst = new Set(Array.isArray(p.fuera_est) ? p.fuera_est : []);
       let res = p.estr === 'dentro' ? out.filter((c) => !fueraEst.has(c.id)) : p.estr === 'fuera' ? out.filter((c) => fueraEst.has(c.id)) : out;
@@ -1539,7 +1548,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     const durTxt = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440 * 10) / 10} días`);
     const detalle = (r) => {
       const tr = document.createElement('tr'); tr.className = 'hx-det';
-      const td = document.createElement('td'); td.colSpan = tpOn ? 13 : 11; tr.append(td);
+      const td = document.createElement('td'); td.colSpan = tpOn ? 14 : 12; tr.append(td);
       const g = document.createElement('div'); g.className = 'hx-det-grid'; td.append(g);
       h3(g, 'Operación real');
       kv(g, 'Apertura', fechaHora.format(new Date(r.abre)));
@@ -1633,6 +1642,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       cbFe.setAttribute('aria-label', 'Fuera de estrategia: ' + r.symbol + ' ' + fechaHora.format(new Date(r.cierre)));
       cbFe.addEventListener('click', (ev) => ev.stopPropagation()); cbFe.addEventListener('keydown', (ev) => ev.stopPropagation());
       cbFe.addEventListener('change', () => window.marcarFuera(r.id, cbFe.checked)); tdFe.append(cbFe);
+      td(r.primera_del_dia ? 'primera' : '-', 'hx-muted');
       if (tpOn) {
         const x = tpMap.get(r.id);
         td(x ? x.motivo : '—', 'hx-muted');
