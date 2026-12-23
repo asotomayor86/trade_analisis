@@ -12,4 +12,4 @@ export function middleware(req: NextRequest) {
   return new NextResponse('Acceso restringido', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="Panel de trading", charset="UTF-8"' } });
 }
 
-export const config = { matcher: ['/((?!_next/static|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|favicon.ico|api/seed).*)'] };
