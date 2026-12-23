@@ -286,9 +286,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   </style>
   <section class="hx-card" id="historial" data-embeddable>
     <div class="hx-bar">
-      <h2>Operaciones</h2>
+      <h2><button type="button" class="hx-plegar" id="hist-plegar" aria-expanded="false" aria-controls="hist-cuerpo"><span class="hx-flecha" aria-hidden="true">▸</span> Operaciones</button></h2>
       <select class="dash-select" data-draw="filtro" aria-label="Filtrar por símbolo" data-source="todas"></select>
     </div>
+    <div id="hist-cuerpo" hidden>
     <div class="hx-scroll">
       <table class="hx-t" data-source="todas" data-row-key="id">
         <thead><tr>
@@ -305,6 +306,19 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       </table>
     </div>
     <div data-draw="mas"></div>
+    </div>
+  </section>
+
+  <section class="hx-card" id="visor-tv">
+    <div class="hx-bar">
+      <h2>Gráfico TradingView</h2>
+      <form class="hx-tvform" id="tv-form">
+        <label class="hx-field" for="tv-simbolo"><span>Valor</span><input id="tv-simbolo" type="text" placeholder="NASDAQ:ANT" autocomplete="off" spellcheck="false"></label>
+        <button type="submit" class="hx-com">Ver</button>
+      </form>
+    </div>
+    <div class="hx-tv" data-draw="tv" data-source="todas"></div>
+    <p class="hx-note">Widget público de TradingView: datos en tiempo real o con retraso según el mercado. También puedes cambiar de valor con el buscador del propio gráfico.</p>
   </section>
 </div>
 
@@ -328,6 +342,14 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 @media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx:not(.hx-oscuro){ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
 :root[data-theme=light] .hx:not(.hx-oscuro), .hx.hx-claro{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
 
+/* Plegado de operaciones y visor TradingView */
+.hx .hx-plegar{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.hx .hx-plegar:focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:4px}
+.hx .hx-flecha{display:inline-block;transition:transform .2s;color:var(--color-fg-muted);font-size:.8em}
+.hx .hx-plegar[aria-expanded=true] .hx-flecha{transform:rotate(90deg)}
+.hx .hx-tvform{display:flex;gap:8px;align-items:center}
+.hx .hx-tv{height:clamp(420px,65vh,720px);border:1px solid var(--color-border-line);border-radius:12px;overflow:hidden}
+.hx .hx-tv iframe{width:100%;height:100%;border:0;display:block}
 /* Botones de tema y pantalla completa */
 .hx .hx-acciones{position:absolute;top:clamp(12px,2.4vw,24px);right:clamp(12px,2.4vw,24px);display:flex;gap:6px;z-index:3}
 .hx .hx-icono{width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg-muted);cursor:pointer;backdrop-filter:blur(10px)}
@@ -679,6 +701,15 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 
 
   // Cambia solo los parámetros indicados y conserva el resto (fechas, importe, comisiones, TP/SL…).
+  // «Operaciones»: plegada al empezar
+  {
+    const b = document.getElementById('hist-plegar'), c = document.getElementById('hist-cuerpo');
+    b.addEventListener('click', () => { const abrir = c.hidden; c.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir)); });
+  }
+  // Visor de TradingView: por defecto el último valor operado
+  window.hxTv = window.hxTv || {simbolo: null, tema: null};
+  const tvForm = document.getElementById('tv-form'), tvIn = document.getElementById('tv-simbolo');
+  tvForm.addEventListener('submit', (ev) => { ev.preventDefault(); const v = tvIn.value.trim().toUpperCase(); if (v) { window.hxTv.simbolo = v; dash.draw('tv'); } });
   // Tema claro / oscuro (se recuerda en este navegador) y pantalla completa
   {
     const raiz = document.querySelector('.hx'), bT = document.getElementById('btn-tema'), bF = document.getElementById('btn-completa');
@@ -688,6 +719,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       const claro = tema ? tema === 'claro' : claroSistema();
       raiz.classList.toggle('hx-claro', tema === 'claro'); raiz.classList.toggle('hx-oscuro', tema === 'oscuro');
       bT.setAttribute('aria-pressed', String(claro)); bT.setAttribute('aria-label', claro ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+      if (window.hxTvListo) dash.draw('tv');
     };
     bT.addEventListener('click', () => { tema = bT.getAttribute('aria-pressed') === 'true' ? 'oscuro' : 'claro'; try { localStorage.setItem('hx-tema', tema); } catch {} aplicarTema(); });
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema);
@@ -897,6 +929,23 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   const esEsc = () => dash.params().modo === 'esc';
   const nombreSim = () => (esEsc() ? 'Ejecución simulada TP/SL escalones' : 'Ejecución simulada TP/SL simple');
   const tpslTxt = () => { const c = cfgSim() || {}; const u = c.unidad === 'usd'; const f = (v) => (u ? usd.format(v) : num.format(v) + ' %'); const x = []; if (c.esc && +c.paso > 0) { x.push('escalón ' + f(+c.paso)); x.push('SL tras ' + Math.max(1, Math.round(+c.retraso || 1))); } if (+c.tp > 0) x.push('TP ' + f(+c.tp)); if (+c.sl > 0) x.push('SL ' + f(+c.sl)); if (+c.tmax > 0) x.push('máx. ' + c.tmax + ' min'); return x.join(' · '); };
+  dash.draw('tv', (el) => {
+    const t = dash.data('todas');
+    if (t.status === 'loading') return;
+    el.classList.remove('dash-skeleton'); window.hxTvListo = true;
+    const ultimo = t.status === 'ok' && t.data && t.data.length ? t.data[0].symbol : 'ANT';
+    const sim = window.hxTv.simbolo || ultimo;
+    if (!tvIn.value) tvIn.value = sim;
+    const claro = document.querySelector('.hx').classList.contains('hx-claro') || (!document.querySelector('.hx').classList.contains('hx-oscuro') && (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches));
+    const clave = sim + '|' + claro;
+    if (el.dataset.clave === clave) return;
+    el.dataset.clave = clave;
+    const q = new URLSearchParams({symbol: sim, interval: '1', timezone: 'Europe/Madrid', theme: claro ? 'light' : 'dark', style: '1', locale: 'es', withdateranges: '1', allow_symbol_change: '1', hide_side_toolbar: '0'});
+    const f = document.createElement('iframe');
+    f.title = 'Gráfico de TradingView de ' + sim; f.loading = 'lazy'; f.allow = 'fullscreen'; f.referrerPolicy = 'origin';
+    f.src = 'https://s.tradingview.com/widgetembed/?' + q.toString();
+    el.replaceChildren(f);
+  });
   dash.draw('k-completas', (el) => {
     const c = dash.data('ciclos');
     if (c.status === 'loading') return;
