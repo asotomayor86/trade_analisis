@@ -170,6 +170,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     <div class="hx-kpi" id="kpi-ops"><p data-draw="k-ops-label">—</p><strong data-draw="k-ops" class="dash-skeleton" data-source="resumen" data-field="operaciones" data-row="0">—</strong></div>
     <div class="hx-kpi" id="kpi-acierto"><p>Cierres ganadores</p><strong data-draw="k-acierto" class="dash-skeleton" data-source="resumen" data-field="acierto" data-row="0">—</strong></div>
     <div class="hx-kpi" id="kpi-com"><p data-draw="k-com-label">—</p><strong data-draw="k-com" class="dash-skeleton" data-source="resumen" data-field="comisiones" data-row="0">—</strong></div>
+    <div class="hx-kpi" id="kpi-capital"><p data-draw="k-capital-label">—</p><strong data-draw="k-capital" class="dash-skeleton" data-source="ciclos">—</strong><span class="hx-kpi-sub" data-draw="k-capital-pct" data-source="resumen">—</span></div>
   </section>
 
   <style>
@@ -195,9 +196,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 
   <section class="hx-card" id="operaciones-completas" data-embeddable>
     <div>
-      <h2>Operaciones completas</h2>
+      <h2><button type="button" class="hx-plegar" id="ciclos-plegar" aria-expanded="true" aria-controls="ciclos-cuerpo"><span class="hx-flecha" aria-hidden="true">▸</span> Operaciones completas</button></h2>
       <p class="hx-sub">De la apertura al cierre de cada posición, emparejando compras y ventas por orden de llegada (FIFO) en cada símbolo.</p>
     </div>
+    <div id="ciclos-cuerpo">
     <div class="hx-scroll">
       <table class="hx-t" data-source="ciclos" data-row-key="id">
         <thead><tr>
@@ -220,6 +222,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       </table>
     </div>
     <div data-draw="ciclos-mas"></div>
+    </div>
   </section>
 
   <style>
@@ -343,6 +346,8 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 @media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx:not(.hx-oscuro){ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
 :root[data-theme=light] .hx:not(.hx-oscuro), .hx.hx-claro{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
 
+/* Subtexto de una cifra */
+.hx .hx-kpi-sub{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--color-fg-muted)}
 /* Plegado de operaciones y visor TradingView */
 .hx .hx-plegar{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .hx .hx-plegar:focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:4px}
@@ -714,8 +719,8 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 
   // Cambia solo los parámetros indicados y conserva el resto (fechas, importe, comisiones, TP/SL…).
   // «Operaciones»: plegada al empezar
-  {
-    const b = document.getElementById('hist-plegar'), c = document.getElementById('hist-cuerpo');
+  for (const [bi, ci] of [['hist-plegar', 'hist-cuerpo'], ['ciclos-plegar', 'ciclos-cuerpo']]) {
+    const b = document.getElementById(bi), c = document.getElementById(ci);
     b.addEventListener('click', () => { const abrir = c.hidden; c.hidden = !abrir; b.setAttribute('aria-expanded', String(abrir)); });
   }
   // Visor de TradingView: por defecto el último valor operado
@@ -958,6 +963,29 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     f.src = 'https://s.tradingview.com/widgetembed/?' + q.toString();
     el.replaceChildren(f);
   });
+  dash.draw('k-capital-label', (el) => { el.textContent = importe() ? 'Capital simulado' : 'Capital invertido (máx.)'; });
+  dash.draw('k-capital', (el) => {
+    const c = dash.data('ciclos');
+    if (c.status === 'loading') return;
+    if (importe()) { el.textContent = usd.format(importe()); return; }
+    if (c.status !== 'ok' || !c.data) { el.textContent = '—'; return; }
+    const excl = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
+    const m = d3.max(c.data.filter((x) => !excl.has(x.id)), (x) => x.importe_real);
+    el.textContent = m == null ? '—' : usd.format(m);
+  });
+  // % de beneficio: P&L realizado del periodo sobre el capital invertido (máximo real o importe simulado)
+  dash.draw('k-capital-pct', (el) => {
+    const c = dash.data('ciclos'), r = dash.data('resumen');
+    if (c.status === 'loading' || r.status === 'loading') return;
+    if (c.status !== 'ok' || r.status !== 'ok' || !r.data || !r.data[0]) { el.textContent = '—'; return; }
+    const excl = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
+    const cap = importe() || d3.max(c.data.filter((x) => !excl.has(x.id)), (x) => x.importe_real);
+    const pl = sinCom() ? r.data[0].pl_sin_comisiones : r.data[0].pl_realizado;
+    if (!cap || pl == null) { el.textContent = '—'; return; }
+    const v = pl / cap * 100;
+    el.textContent = (v > 0 ? '+' : '') + new Intl.NumberFormat('es-ES', {maximumFractionDigits: 2}).format(v) + ' % de beneficio';
+    el.classList.toggle('hx-pos', v > 0); el.classList.toggle('hx-neg', v < 0);
+  });
   dash.draw('k-completas', (el) => {
     const c = dash.data('ciclos');
     if (c.status === 'loading') return;
@@ -966,7 +994,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     el.textContent = String(c.data.filter((x) => !excl.has(x.id)).length);
   });
   dash.draw('k-ops-label', (el) => { el.textContent = tpslOn() ? 'Operaciones con velas' : importe() ? 'Operaciones simuladas' : 'Ejecuciones'; });
-  dash.draw('k-com-label', (el) => { el.textContent = tpslOn() || importe() ? 'Comisiones simuladas' : 'Comisiones'; });
+  dash.draw('k-com-label', (el) => { el.textContent = tpslOn() || importe() ? 'Comisiones simuladas' : 'Comisiones reales'; });
   dash.draw('l-ops-txt', (el) => { el.textContent = tpslOn() ? 'operaciones con salida TP/SL' : importe() ? 'operaciones simuladas' : 'ejecuciones'; });
   dash.draw('sim-ayuda', (el) => {
     const i = importe();
@@ -1144,7 +1172,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   });
   dash.draw('h-pltp', (el) => { el.textContent = 'P&L TP/SL' + (sinCom() ? ' sin com.' : ''); });
   dash.draw('h-importe', (el) => { el.textContent = importe() ? 'Importe simulado' : 'Importe real'; });
-  dash.draw('h-com', (el) => { el.textContent = importe() ? 'Comisiones simuladas' : 'Comisiones'; });
+  dash.draw('h-com', (el) => { el.textContent = importe() ? 'Comisiones simuladas' : 'Comisiones reales'; });
   dash.draw('h-rend', (el) => { el.textContent = 'Rendimiento' + (sinCom() ? ' sin com.' : ''); });
   dash.draw('h-pl', (el) => { el.textContent = (importe() ? 'P&L simulado' : 'P&L real') + (sinCom() ? ' sin com.' : ''); });
 
