@@ -11,6 +11,8 @@ html,body{margin:0;background:#05070a;color-scheme:dark}
 @media (prefers-color-scheme: light){html,body{background:#e8ecef;color-scheme:light}}
 body{padding:20px clamp(12px,3vw,32px) 40px}
 .dash-skeleton{opacity:.55}
+body:has(.hx-claro){background:#e8ecef;color-scheme:light}
+body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 #panel-aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0f0f;color:#ffd7d7;border:1px solid #ff6b6b;padding:8px 14px;border-radius:10px;font:13px system-ui;z-index:50}
 #panel-aviso[hidden]{display:none}
 </style>
@@ -34,6 +36,16 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
 
 <div class="hx">
   <div class="hx-bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="hx-acciones">
+    <button type="button" class="hx-icono" id="btn-tema" aria-pressed="false" aria-label="Cambiar a modo claro" title="Modo claro / oscuro">
+      <svg class="hx-i-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>
+      <svg class="hx-i-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <button type="button" class="hx-icono" id="btn-completa" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa">
+      <svg class="hx-i-abrir" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg class="hx-i-cerrar" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
+  </div>
   <header class="hx-top" id="cabecera">
     <p class="hx-eyebrow">Interactive Brokers · Cuenta real · USD</p>
     <h1 class="hx-h">Historial de operaciones</h1>
@@ -313,8 +325,22 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
   background:var(--paper); color:var(--color-fg); border-radius:28px; padding:clamp(16px,3vw,32px);
   font-family:var(--hx-sans); font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
 }
-@media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
-:root[data-theme=light] .hx{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
+@media (prefers-color-scheme: light){ :root:not([data-theme=dark]) .hx:not(.hx-oscuro){ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14);} }
+:root[data-theme=light] .hx:not(.hx-oscuro), .hx.hx-claro{ --paper:#e8ecef; --surface:#fff; --color-fg:#0b0f14; --color-fg-muted:#55616b; --color-bg:#e8ecef; --color-border-line:rgb(11 15 20 / 0.14); --color-panel:rgb(255 255 255 / 0.62); --hx-flat:rgb(255 255 255 / 0.86); --color-ok:#2fbf73; --color-bad:#f0502c; --signal-text:#8a5a00; --cold:#4f6577; --blob-a:#b8c2ca; --blob-b:#9aa6af; --blob-c:#fff; --blob-d:#c9d1d7; --blob-op:.8; --cds-chart-grid:rgb(11 15 20 / 0.07); --cds-chart-axis:rgb(11 15 20 / 0.2); --cds-chart-reference:rgb(11 15 20 / 0.35); --cds-text-secondary:#55616b; --cds-surface-popover:rgb(255 255 255 / 0.95); --cds-border:rgb(11 15 20 / 0.14); }
+
+/* Botones de tema y pantalla completa */
+.hx .hx-acciones{position:absolute;top:clamp(12px,2.4vw,24px);right:clamp(12px,2.4vw,24px);display:flex;gap:6px;z-index:3}
+.hx .hx-icono{width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg-muted);cursor:pointer;backdrop-filter:blur(10px)}
+.hx .hx-icono:hover{color:var(--signal);border-color:var(--signal)}
+.hx .hx-icono:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.hx .hx-icono svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hx .hx-i-luna path{fill:currentColor;stroke:none}
+.hx .hx-icono .hx-i-luna,.hx .hx-icono .hx-i-cerrar{display:none}
+.hx #btn-tema[aria-pressed=true] .hx-i-sol,.hx #btn-completa[aria-pressed=true] .hx-i-abrir{display:none}
+.hx #btn-tema[aria-pressed=true] .hx-i-luna,.hx #btn-completa[aria-pressed=true] .hx-i-cerrar{display:block}
+.hx .hx-top{padding-right:80px}
+:fullscreen{overflow:auto;background:var(--paper,#05070a)}
+.hx:fullscreen{border-radius:0;min-height:100vh;box-sizing:border-box;overflow:auto}
 
 /* Fondo vivo: manchas de acero y una de ámbar */
 .hx .hx-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
@@ -653,6 +679,30 @@ body{padding:20px clamp(12px,3vw,32px) 40px}
 
 
   // Cambia solo los parámetros indicados y conserva el resto (fechas, importe, comisiones, TP/SL…).
+  // Tema claro / oscuro (se recuerda en este navegador) y pantalla completa
+  {
+    const raiz = document.querySelector('.hx'), bT = document.getElementById('btn-tema'), bF = document.getElementById('btn-completa');
+    const claroSistema = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+    let tema = null; try { tema = localStorage.getItem('hx-tema'); } catch {}
+    const aplicarTema = () => {
+      const claro = tema ? tema === 'claro' : claroSistema();
+      raiz.classList.toggle('hx-claro', tema === 'claro'); raiz.classList.toggle('hx-oscuro', tema === 'oscuro');
+      bT.setAttribute('aria-pressed', String(claro)); bT.setAttribute('aria-label', claro ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+    };
+    bT.addEventListener('click', () => { tema = bT.getAttribute('aria-pressed') === 'true' ? 'oscuro' : 'claro'; try { localStorage.setItem('hx-tema', tema); } catch {} aplicarTema(); });
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema);
+    aplicarTema();
+    const enCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const pintaF = () => { bF.setAttribute('aria-pressed', String(enCompleta())); bF.setAttribute('aria-label', enCompleta() ? 'Salir de pantalla completa' : 'Pantalla completa'); };
+    bF.addEventListener('click', async () => {
+      try {
+        if (enCompleta()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else await (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz);
+      } catch { bF.title = 'Este navegador o esta vista no permite la pantalla completa'; }
+    });
+    document.addEventListener('fullscreenchange', pintaF); document.addEventListener('webkitfullscreenchange', pintaF);
+    pintaF();
+  }
   const setP = (cambios) => { const p = {...dash.params(), ...cambios}; for (const k of Object.keys(p)) if (p[k] === undefined) p[k] = null; dash.setParams(p); };
   const usd = new Intl.NumberFormat('es-ES', {style: 'currency', currency: 'USD'});
   const usd0 = new Intl.NumberFormat('es-ES', {style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1});
