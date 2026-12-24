@@ -5,7 +5,7 @@
   const LS = 'panel-params';
   let params = {};
   try { params = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch { params = {}; }
-  const MARCAS = ['excl', 'fuera_est'];
+  const MARCAS = ['excl', 'est'];
   let listo = false, pendiente = false;
 
   const usd = new Intl.NumberFormat('es-ES', {style: 'currency', currency: 'USD'});
@@ -23,7 +23,7 @@
   const guardarMarcas = () => {
     clearTimeout(tGuardar);
     tGuardar = setTimeout(() => {
-      const cuerpo = {niveles: {...window.hxNivel}, fuera_est: params.fuera_est || [], excl: params.excl || []};
+      const cuerpo = {niveles: {...window.hxNivel}, est: params.est || {}, excl: params.excl || []};
       fetch('/api/marcas', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cuerpo)})
         .then((r) => { if (!r.ok) throw new Error(r.status); })
         .catch(() => aviso('No se pudieron guardar las marcas. Reintentaré con el próximo cambio.'));
@@ -102,7 +102,8 @@
         const m = await r2.json();
         Object.assign(nivelesBase, m.niveles || {});
         if (m.excl && m.excl.length) params.excl = m.excl; else delete params.excl;
-        if (m.fuera_est && m.fuera_est.length) params.fuera_est = m.fuera_est; else delete params.fuera_est;
+        if (m.est && Object.keys(m.est).length) params.est = m.est; else delete params.est;
+        delete params.fuera_est;
       }
     } catch (e) {
       console.error(e);

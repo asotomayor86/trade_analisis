@@ -26,7 +26,7 @@ create table if not exists velas (
 create table if not exists marcas (
   op_id            text primary key,
   nivel            double precision,
-  fuera_estrategia boolean not null default false,
+  estrategia       text,                -- «Est A», «Sin Estrategia»… (vacío = sin informar)
   excluida         boolean not null default false,
   actualizado      timestamptz not null default now()
 );

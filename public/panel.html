@@ -113,11 +113,12 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       <span class="hx-sep" aria-hidden="true"></span>
       <span class="hx-grupo">
       <span class="hx-tlbl">Estrategia:</span>
-      <div class="hx-toggle" role="group" aria-label="Estrategia">
-        <button type="button" class="hx-com hx-estr" data-e="" aria-pressed="true">Todas</button>
-        <button type="button" class="hx-com hx-estr" data-e="dentro" aria-pressed="false">Dentro</button>
-        <button type="button" class="hx-com hx-estr" data-e="fuera" aria-pressed="false">Fuera</button>
-      </div>
+      <select class="dash-select" id="f-estrategia" aria-label="Filtrar por estrategia">
+        <option value="">Todas</option>
+        <option value="Est A">Est A</option>
+        <option value="Sin Estrategia">Sin Estrategia</option>
+        <option value="__vacio">Sin informar</option>
+      </select>
       </span>
       <span class="hx-sep" aria-hidden="true"></span>
       <span class="hx-grupo">
@@ -133,6 +134,14 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       <div class="hx-toggle" role="group" aria-label="Detalle de velas">
         <button type="button" class="hx-com hx-velas-f" data-v="con" aria-pressed="false">Con velas</button>
         <button type="button" class="hx-com hx-velas-f" data-v="" aria-pressed="true">Sin velas</button>
+      </div>
+      </span>
+      <span class="hx-sep" aria-hidden="true"></span>
+      <span class="hx-grupo">
+      <span class="hx-tlbl">Solapes:</span>
+      <div class="hx-toggle" role="group" aria-label="Operaciones solapadas">
+        <button type="button" class="hx-com hx-sol-f" data-s="" aria-pressed="true">Sí</button>
+        <button type="button" class="hx-com hx-sol-f" data-s="no" aria-pressed="false">No</button>
       </div>
       </span>
       <span class="hx-sep" aria-hidden="true"></span>
@@ -236,9 +245,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
           <th data-field="comisiones_pct" class="n">% com.</th>
           <th data-field="rendimiento" class="n"><span data-draw="h-rend">—</span></th>
           <th data-field="pl" class="n"><span data-draw="h-pl">—</span></th>
+          <th>Estrategia</th>
           <th class="n">Nivel</th>
-          <th title="Fuera de estrategia">Fuera estr.</th>
           <th title="Primera operación del día">1ª op.</th>
+          <th title="Abierta mientras otra operación seguía abierta">Solape</th>
           <th data-field="motivo" data-source="tpsl" class="hx-coltp">Salida TP/SL</th>
           <th data-field="pl" data-source="tpsl" class="n hx-coltp"><span data-draw="h-pltp">—</span></th>
           <th class="hx-colinc">Incluir</th>
@@ -391,6 +401,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   .hx .hx-bar{gap:8px}
   .hx .hx-tv{height:60vh}
 }
+/* Selector de estrategia en tabla y gráfico */
+.hx .hx-sel-est{height:24px;font-size:11.5px;padding:0 24px 0 9px;background-position:right 7px center}
+/* Solapes */
+.hx td.hx-sol{color:var(--signal);font-weight:600}
 /* Logo */
 .hx .hx-eyebrow{display:flex;align-items:center;gap:10px}
 .hx .hx-logo{width:28px;height:28px;flex:none;border-radius:50%;box-shadow:0 0 14px rgb(255 176 0 / .25)}
@@ -604,6 +618,16 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
           pl_original: c.pl
         });
       }
+      const marcarSolapes = (lista, fin, excl) => {
+        const vivas = lista.filter((c) => !excl.has(c.id)).sort((a, b) => (a.abre < b.abre ? -1 : a.abre > b.abre ? 1 : a.id < b.id ? -1 : 1));
+        for (const c of lista) { c.solapada = false; c.solapa_con = null; }
+        for (let i = 0; i < vivas.length; i++) {
+          const c = vivas[i];
+          for (let j = 0; j < i; j++) { const o = vivas[j]; if (fin(o) > c.abre) { c.solapada = true; c.solapa_con = o.symbol + ' ' + o.abre; break; } }
+        }
+      };
+      // Solapes con la salida simulada
+      marcarSolapes(out, (x) => x.salida_t, new Set(Array.isArray(p.excl) ? p.excl : []));
       return out;
     }
   });
@@ -612,8 +636,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     inputs: ['todas', 'ciclos', 'tpsl'],
     title: 'Resumen del rango',
     description: 'Dentro del rango de fechas. Sin importe simulado: ejecuciones reales (operaciones = ejecuciones, P&L realizado ya con comisiones, P&L sin comisiones = realizado + comisiones, % de cierres con P&L positivo). Con importe simulado: operaciones completas rehechas con ese importe (P&L y comisiones simulados, % de operaciones con P&L simulado positivo). Con TP/SL: solo las operaciones con velas, con su salida simulada; pl_original_mismas es el P&L de esas mismas operaciones sin TP/SL. Las operaciones completas desactivadas con «Incluir» (y sus ejecuciones) no cuentan.',
-    fn: (todas, ciclosTodos, tpsl) => {
+    fn: (todas, ciclosTodos, tpslTodos) => {
       const p = dash.params();
+      const tpsl = p.solapes === 'no' ? tpslTodos.filter((x) => !x.solapada) : tpslTodos;
       const {desde, hasta, importe} = p;
       const r2 = (v) => Math.round(v * 100) / 100;
       // Operaciones completas que has desactivado con su botón «Incluir»
@@ -621,7 +646,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
       const fuera = ciclosTodos.filter((c) => excl.has(c.id));
       const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
-      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas) && !enCiclo(t, ciclos));
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas || p.solapes) && !enCiclo(t, ciclos));
       if (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false) {
         return [{
           operaciones: tpsl.length,
@@ -657,8 +682,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     inputs: ['todas', 'ciclos', 'tpsl'],
     title: 'P&L acumulado por día',
     description: 'Dentro del rango, P&L de cada día y su suma acumulada desde el primer día, con y sin comisiones. Sin importe simulado: ejecuciones reales (sin comisiones = realizado + comisiones de ese día). Con importe simulado: P&L simulado de cada operación completa, el día de su cierre. Con TP/SL: P&L de la salida simulada de las operaciones con velas. Las operaciones completas desactivadas con «Incluir» (y sus ejecuciones) no cuentan.',
-    fn: (todas, ciclosTodos, tpsl) => {
+    fn: (todas, ciclosTodos, tpslTodos) => {
       const p = dash.params();
+      const tpsl = p.solapes === 'no' ? tpslTodos.filter((x) => !x.solapada) : tpslTodos;
       const {desde, hasta, importe} = p;
       const r2 = (v) => Math.round(v * 100) / 100;
       const sim = +importe > 0;
@@ -666,7 +692,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       const ciclos = ciclosTodos.filter((c) => !excl.has(c.id));
       const fuera = ciclosTodos.filter((c) => excl.has(c.id));
       const enCiclo = (t, cs) => cs.some((c) => c.symbol === t.symbol && t.time >= c.abre && t.time <= c.cierre);
-      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas) && !enCiclo(t, ciclos));
+      const enFuera = (t) => enCiclo(t, fuera) || ((p.primera === 'si' || p.estr || p.velas || p.solapes) && !enCiclo(t, ciclos));
       const base = (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false)
         ? tpsl.map((c) => ({dia: c.dia, con: c.pl_con_comisiones, sin: c.pl_sin_comisiones}))
         : sim
@@ -682,7 +708,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   dash.calc('ciclos', {
     inputs: ['todas', 'velas'],
     title: 'Operaciones completas',
-    description: 'Empareja compras y ventas de cada símbolo por orden de llegada (FIFO) desde que se abre la posición hasta que vuelve a cero, y se queda con las cerradas dentro del rango; con «Estrategia», solo las dentro o fuera de estrategia (fuera_estrategia); con «1ª operación», solo la primera que se abrió cada día (hora de Madrid). Rendimiento bruto = P&L antes de comisiones / importe invertido al abrir. Las columnas importe, comisiones, pl y rendimiento (pl / importe) son las reales o, con importe simulado, las simuladas; pl y rendimiento van con o sin comisiones según el selector. Con importe simulado: P&L simulado = rendimiento × importe, menos dos órdenes (entrada y salida) con la tarifa de IBKR: 0,005 $/acción, mínimo 1 $, máximo 1 % del importe.',
+    description: 'Empareja compras y ventas de cada símbolo por orden de llegada (FIFO) desde que se abre la posición hasta que vuelve a cero, y se queda con las cerradas dentro del rango; con «Estrategia», solo las de esa estrategia (campo estrategia: «Est A», «Sin Estrategia» o vacío); con «1ª operación», solo la primera que se abrió cada día (hora de Madrid). Rendimiento bruto = P&L antes de comisiones / importe invertido al abrir. Las columnas importe, comisiones, pl y rendimiento (pl / importe) son las reales o, con importe simulado, las simuladas; pl y rendimiento van con o sin comisiones según el selector. Con importe simulado: P&L simulado = rendimiento × importe, menos dos órdenes (entrada y salida) con la tarifa de IBKR: 0,005 $/acción, mínimo 1 $, máximo 1 % del importe.',
     fn: (todas, velasArch) => {
       const p = dash.params();
       const imp = +p.importe > 0 ? +p.importe : null;
@@ -756,9 +782,11 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
         const conV = out.filter((c) => claves.has(c.symbol + '|' + fNY.format(new Date(c.abre))));
         out.splice(0, out.length, ...conV);
       }
-      const fueraEst = new Set(Array.isArray(p.fuera_est) ? p.fuera_est : []);
-      let res = p.estr === 'dentro' ? out.filter((c) => !fueraEst.has(c.id)) : p.estr === 'fuera' ? out.filter((c) => fueraEst.has(c.id)) : out;
-      for (const c of res) c.fuera_estrategia = fueraEst.has(c.id);
+      // Estrategia de cada operación: «Est A», «Sin Estrategia» o vacía (sin informar)
+      const est = p.est && typeof p.est === 'object' ? p.est : {};
+      for (const c of out) c.estrategia = est[c.id] || '';
+      const fe = p.estr === '__vacio' ? '' : p.estr;
+      let res = p.estr === '__vacio' || p.estr === 'Est A' || p.estr === 'Sin Estrategia' ? out.filter((c) => c.estrategia === fe) : out;
       if (p.primera === 'si') {
         const fMad = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'});
         const primeras = new Map();
@@ -767,6 +795,19 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
         res = res.filter((c) => ids.has(c.id));
       }
       res = res.filter((c) => (!p.desde || c.dia >= p.desde) && (!p.hasta || c.dia <= p.hasta));
+      const marcarSolapes = (lista, fin, excl) => {
+        const vivas = lista.filter((c) => !excl.has(c.id)).sort((a, b) => (a.abre < b.abre ? -1 : a.abre > b.abre ? 1 : a.id < b.id ? -1 : 1));
+        for (const c of lista) { c.solapada = false; c.solapa_con = null; }
+        for (let i = 0; i < vivas.length; i++) {
+          const c = vivas[i];
+          for (let j = 0; j < i; j++) { const o = vivas[j]; if (fin(o) > c.abre) { c.solapada = true; c.solapa_con = o.symbol + ' ' + o.abre; break; } }
+        }
+      };
+      const tpslActivo = (p) => (p.modo === 'esc' ? (+p.tp_e > 0 || +p.sl_e > 0 || +p.tmax_e > 0) : p.modo === 'simple' ? (+p.tp > 0 || +p.sl > 0 || +p.tmax > 0) : false);
+      // Solapes con las salidas reales (sobre las operaciones que quedan tras los filtros)
+      marcarSolapes(res, (c) => c.cierre, new Set(Array.isArray(p.excl) ? p.excl : []));
+      for (const c of res) { c.solapada_real = c.solapada; c.solapa_con_real = c.solapa_con; }
+      if (p.solapes === 'no' && !tpslActivo(p)) res = res.filter((c) => !c.solapada_real);
       return res.sort((a, b) => (a.cierre < b.cierre ? 1 : -1));
     }
   });
@@ -802,7 +843,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       try {
         if (enCompleta()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
         else await (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz);
-      } catch { bF.title = 'Este navegador o esta vista no permite la pantalla completa'; }
+      } catch { bF.setAttribute('aria-description', 'Este navegador o esta vista no permite la pantalla completa'); }
     });
     document.addEventListener('fullscreenchange', pintaF); document.addEventListener('webkitfullscreenchange', pintaF);
     pintaF();
@@ -1057,7 +1098,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     if (c.status === 'loading') return;
     if (c.status !== 'ok' || !c.data) { el.textContent = '—'; return; }
     const excl = new Set(Array.isArray(dash.params().excl) ? dash.params().excl : []);
-    el.textContent = String(c.data.filter((x) => !excl.has(x.id)).length);
+    let n = c.data.filter((x) => !excl.has(x.id));
+    if (tpslOn() && dash.params().solapes === 'no') { const t = dash.data('tpsl'); const sol = new Set(t.status === 'ok' && t.data ? t.data.filter((x) => x.solapada).map((x) => x.id) : []); n = n.filter((x) => !sol.has(x.id)); }
+    el.textContent = String(n.length);
   });
   dash.draw('k-ops-label', (el) => { el.textContent = tpslOn() ? 'Operaciones con velas' : importe() ? 'Operaciones simuladas' : 'Ejecuciones'; });
   dash.draw('k-com-label', (el) => { el.textContent = tpslOn() || importe() ? 'Comisiones simuladas' : 'Comisiones reales'; });
@@ -1225,6 +1268,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
   });
 
   for (const b of document.querySelectorAll('.hx-unidad')) b.addEventListener('click', () => setP({[b.dataset.k]: b.dataset.u === 'usd' ? 'usd' : null}));
+  for (const b of document.querySelectorAll('.hx-sol-f')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({solapes: b.dataset.s || null}); });
   for (const b of document.querySelectorAll('.hx-velas-f')) b.addEventListener('click', () => {
     window.hxCiclos = 300; window.hxMostrar = 300;
     const cambios = {velas: b.dataset.v || null};
@@ -1233,7 +1277,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     if (cambios.velas && pv && rango().desde < pv) { cambios.desde = pv; if (rango().hasta < pv) cambios.hasta = null; }
     setP(cambios);
   });
-  for (const b of document.querySelectorAll('.hx-estr')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({estr: b.dataset.e || null}); });
+  { const fE = document.getElementById('f-estrategia'); fE.addEventListener('change', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({estr: fE.value || null}); }); }
   for (const b of document.querySelectorAll('.hx-dia')) b.addEventListener('click', () => { window.hxCiclos = 300; window.hxMostrar = 300; setP({primera: b.dataset.p === 'primera' ? 'si' : null}); });
   dash.onData(() => {
     const p = dash.params();
@@ -1245,10 +1289,11 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       if (p.velas === 'con' && pv && !ok) setP({velas: null});
       for (const b of document.querySelectorAll('.hx-velas-f')) {
         b.setAttribute('aria-pressed', String((b.dataset.v || null) === (p.velas || null)));
-        if (b.dataset.v === 'con') { b.classList.toggle('hx-gris', !ok); b.title = ok ? '' : 'El periodo elegido incluye días sin velas. Púlsalo para pasar al periodo con velas (desde ' + fmtDia(pv) + ')'; }
+        if (b.dataset.v === 'con') { b.classList.toggle('hx-gris', !ok); b.setAttribute('aria-description', ok ? '' : 'El periodo elegido incluye días sin velas. Púlsalo para pasar al periodo con velas (desde ' + fmtDia(pv) + ')'); }
       }
     }
-    for (const b of document.querySelectorAll('.hx-estr')) b.setAttribute('aria-pressed', String((b.dataset.e || null) === (p.estr || null)));
+    for (const b of document.querySelectorAll('.hx-sol-f')) b.setAttribute('aria-pressed', String((b.dataset.s || null) === (p.solapes || null)));
+    { const fE = document.getElementById('f-estrategia'); const v = ['Est A', 'Sin Estrategia', '__vacio'].includes(p.estr) ? p.estr : ''; if (fE.value !== v) fE.value = v; }
     for (const b of document.querySelectorAll('.hx-dia')) b.setAttribute('aria-pressed', String((b.dataset.p === 'primera') === (p.primera === 'si')));
     for (const b of document.querySelectorAll('.hx-sel')) b.setAttribute('aria-pressed', String((p.modo || 'real') === b.dataset.fila));
     for (const f of document.querySelectorAll('.hx-fila')) f.classList.toggle('hx-inactiva', (p.modo || 'real') !== f.dataset.fila);
@@ -1275,6 +1320,8 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     const tpOn = tpslOn();
     const tpd = dash.data('tpsl');
     const tpMap = new Map(tpOn && tpd.status === 'ok' && tpd.data ? tpd.data.map((x) => [x.id, x]) : []);
+    if (tpOn && dash.params().solapes === 'no') rows = rows.filter((r) => !(tpMap.get(r.id) || {}).solapada);
+    const solTxt = (r) => { const x = tpOn ? tpMap.get(r.id) : null; const si = x ? x.solapada : r.solapada_real; const con = x ? x.solapa_con : r.solapa_con_real; return si ? {txt: 'SÍ', title: 'Abierta mientras seguía abierta ' + con.split(' ')[0] + ' (apertura ' + fechaHora.format(new Date(con.split(' ')[1])) + ')' + (x ? ', con la salida simulada' : '')} : {txt: 'NO', title: ''}; };
     const vd = dash.data('velas');
     const velasDias = vd.status === 'ok' && vd.data && vd.data.dias ? vd.data.dias : {};
     const fNY = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'});
@@ -1412,9 +1459,8 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       nivIn.value = window.hxNivel[r.id] > 0 ? String(window.hxNivel[r.id]) : ''; nivIn.setAttribute('aria-label', 'Nivel (suelo) de esta operación');
       nivIn.addEventListener('change', () => { const n = Number(nivIn.value); if (n > 0) window.hxNivel[r.id] = n; else { delete window.hxNivel[r.id]; nivIn.value = ''; } luces = lucesDe(window.hxNivel[r.id]); dibujar(); sincNivel(); });
       const lNiv = document.createElement('label'); lNiv.className = 'hx-ind-nivlbl'; const sNiv = document.createElement('span'); sNiv.textContent = 'Nivel'; lNiv.append(sNiv, nivIn);
-      const lFe = document.createElement('label'); const cFe = document.createElement('input'); cFe.type = 'checkbox';
-      cFe.checked = (dash.params().fuera_est || []).includes(r.id); cFe.addEventListener('change', () => window.marcarFuera(r.id, cFe.checked));
-      const sFe = document.createElement('span'); sFe.textContent = 'Fuera de estrategia'; lFe.append(cFe, sFe);
+      const lFe = document.createElement('label'); lFe.className = 'hx-ind-nivlbl'; const sFe = document.createElement('span'); sFe.textContent = 'Estrategia';
+      lFe.append(sFe, window.selEstrategia(r.id, (dash.params().est || {})[r.id], 'Estrategia de esta operación'));
       barra.append(...grupoSt, lr, chk(tieneVol ? 'Volumen' : 'Volumen (sin datos)', 'vol', !tieneVol), lLuz, lNiv, lFe);
       const marco = document.createElement('div'); marco.className = 'hx-velas-marco';
       box.append(barra, marco);
@@ -1662,7 +1708,7 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     const durTxt = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.round(m / 1440 * 10) / 10} días`);
     const detalle = (r) => {
       const tr = document.createElement('tr'); tr.className = 'hx-det';
-      const td = document.createElement('td'); td.colSpan = tpOn ? 14 : 12; tr.append(td);
+      const td = document.createElement('td'); td.colSpan = tpOn ? 15 : 13; tr.append(td);
       const g = document.createElement('div'); g.className = 'hx-det-grid'; td.append(g);
       h3(g, 'Operación real');
       kv(g, 'Apertura', fechaHora.format(new Date(r.abre)));
@@ -1751,12 +1797,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       td(pct.format(r.comisiones_pct) + ' %', 'n hx-muted');
       const rd = td(num.format(r.rendimiento) + ' %', 'n'); signo(rd, r.rendimiento);
       const pl = td(usd.format(r.pl), 'n'); signo(pl, r.pl);
+      td('', 'hx-fe').append(window.selEstrategia(r.id, r.estrategia, 'Estrategia: ' + r.symbol + ' ' + fechaHora.format(new Date(r.cierre))));
       const tdNiv = td(window.hxNivel && window.hxNivel[r.id] > 0 ? num.format(window.hxNivel[r.id]) : '-', 'n hx-muted'); tdNiv.dataset.nivel = r.id;
-      const tdFe = td('', 'hx-fe'); const cbFe = document.createElement('input'); cbFe.type = 'checkbox'; cbFe.checked = !!r.fuera_estrategia;
-      cbFe.setAttribute('aria-label', 'Fuera de estrategia: ' + r.symbol + ' ' + fechaHora.format(new Date(r.cierre)));
-      cbFe.addEventListener('click', (ev) => ev.stopPropagation()); cbFe.addEventListener('keydown', (ev) => ev.stopPropagation());
-      cbFe.addEventListener('change', () => window.marcarFuera(r.id, cbFe.checked)); tdFe.append(cbFe);
-      td(r.primera_del_dia ? 'primera' : '-', 'hx-muted');
+      td(r.primera_del_dia ? '1ª' : '-', 'hx-muted');
+      { const so = solTxt(r); const c2 = td(so.txt, so.txt === 'SÍ' ? 'hx-sol' : 'hx-muted'); if (so.title) c2.title = so.title; }
       if (tpOn) {
         const x = tpMap.get(r.id);
         td(x ? x.motivo : '—', 'hx-muted');
@@ -1804,13 +1848,24 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     sel.onchange = () => { window.hxFiltro = sel.value; window.hxMostrar = 300; window.hxCiclos = 300; dash.draw('filas'); dash.draw('mas'); dash.draw('ciclos-filas'); dash.draw('ciclos-mas'); };
   });
 
-  window.marcarFuera = (id, si) => { const l = new Set(Array.isArray(dash.params().fuera_est) ? dash.params().fuera_est : []); if (si) l.add(id); else l.delete(id); setP({fuera_est: l.size ? [...l] : null}); };
+  window.ESTRATEGIAS = ['Est A', 'Sin Estrategia'];
+  window.marcarEstrategia = (id, v) => { const e = {...(dash.params().est || {})}; if (v) e[id] = v; else delete e[id]; setP({est: Object.keys(e).length ? e : null}); };
+  window.selEstrategia = (id, actual, etiqueta) => {
+    const sel = document.createElement('select'); sel.className = 'dash-select hx-sel-est'; sel.setAttribute('aria-label', etiqueta);
+    for (const [v, t] of [['', '—'], ...window.ESTRATEGIAS.map((x) => [x, x])]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); }
+    sel.value = actual || '';
+    sel.addEventListener('click', (ev) => ev.stopPropagation()); sel.addEventListener('keydown', (ev) => ev.stopPropagation());
+    sel.addEventListener('change', () => window.marcarEstrategia(id, sel.value));
+    return sel;
+  };
+  // Migración: las marcas antiguas «fuera de estrategia» pasan a «Sin Estrategia»
+  { const p0 = dash.params(); if (Array.isArray(p0.fuera_est) && p0.fuera_est.length) { const e = {...(p0.est || {})}; for (const id of p0.fuera_est) if (!e[id]) e[id] = 'Sin Estrategia'; setP({est: e, fuera_est: null}); } }
   const visibles = () => {
     const t = dash.data('todas');
     if (t.status !== 'ok' || !t.data) return null;
-    const {desde, hasta, primera, estr, velas} = dash.params();
+    const {desde, hasta, primera, estr, velas, solapes} = dash.params();
     let cs = null;
-    if (primera === 'si' || estr || velas) { const c = dash.data('ciclos'); cs = c.status === 'ok' && c.data ? c.data : []; }
+    if (primera === 'si' || estr || velas || solapes) { const c = dash.data('ciclos'); cs = c.status === 'ok' && c.data ? c.data : []; }
     return t.data.filter((r) => (!desde || r.dia >= desde) && (!hasta || r.dia <= hasta) && (!window.hxFiltro || r.symbol === window.hxFiltro)
       && (!cs || cs.some((c) => c.symbol === r.symbol && r.time >= c.abre && r.time <= c.cierre)));
   };
