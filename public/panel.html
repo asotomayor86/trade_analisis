@@ -225,6 +225,10 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
       <p class="hx-sub" data-draw="c-sub">—</p>
     </div>
     <div class="hx-chart dash-skeleton" data-draw="curva" data-source="curva"></div>
+    <div class="hx-snap">
+      <button type="button" class="hx-com" id="btn-snap">📸 Snapshot</button>
+      <span class="hx-note" data-draw="snap-estado"></span>
+    </div>
   </section>
 
 
@@ -403,6 +407,9 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
 }
 /* Selector de estrategia en tabla y gráfico */
 .hx .hx-sel-est{height:24px;font-size:11.5px;padding:0 24px 0 9px;background-position:right 7px center}
+/* Snapshot */
+.hx .hx-snap{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.hx .hx-snap .hx-note{margin:0}
 /* Solapes */
 .hx td.hx-sol{color:var(--signal);font-weight:600}
 /* Logo */
@@ -1848,6 +1855,106 @@ body:has(.hx-oscuro){background:#05070a;color-scheme:dark}
     sel.onchange = () => { window.hxFiltro = sel.value; window.hxMostrar = 300; window.hxCiclos = 300; dash.draw('filas'); dash.draw('mas'); dash.draw('ciclos-filas'); dash.draw('ciclos-mas'); };
   });
 
+  // Snapshot: imagen con filtros, cifras y curva de P&L, para pegar en WhatsApp
+  window.hxSnapEstado = '';
+  dash.draw('snap-estado', (el) => { el.textContent = window.hxSnapEstado; });
+  const avisoSnap = (t) => { window.hxSnapEstado = t; dash.draw('snap-estado'); if (t) setTimeout(() => { if (window.hxSnapEstado === t) { window.hxSnapEstado = ''; dash.draw('snap-estado'); } }, 6000); };
+  const textoFiltros = () => {
+    const p = dash.params(), r = rango(), x = [];
+    x.push(['Fechas', fmtDia(r.desde) + ' → ' + fmtDia(r.hasta)]);
+    x.push(['Momento', p.primera === 'si' ? '1ª operación del día' : 'Todas']);
+    x.push(['Estrategia', p.estr === '__vacio' ? 'Sin informar' : p.estr || 'Todas']);
+    x.push(['Comisiones', sinCom() ? 'No' : 'Sí']);
+    x.push(['Detalle', p.velas === 'con' ? 'Con velas' : 'Sin velas']);
+    x.push(['Solapes', p.solapes === 'no' ? 'Ocultos' : 'Incluidos']);
+    if (window.hxFiltro) x.push(['Símbolo', window.hxFiltro]);
+    const ex = Array.isArray(p.excl) ? p.excl.length : 0; if (ex) x.push(['Excluidas', String(ex)]);
+    x.push(['Importe', importe() ? usd.format(importe()) + ' por operación (simulado)' : 'Real']);
+    x.push(['Ejecución', tpslOn() ? nombreSim() + ' · ' + tpslTxt() : 'Real']);
+    return x;
+  };
+  const crearSnapshot = async () => {
+    const W = 1080, H = 1350, k = document.createElement('canvas'); k.width = W; k.height = H;
+    const g = k.getContext('2d');
+    try { await document.fonts.ready; } catch {}
+    const F = (peso, tam, fam) => `${peso} ${tam}px ${fam === 'u' ? "'Unbounded', 'Instrument Sans', system-ui, sans-serif" : "'Instrument Sans', system-ui, sans-serif"}`;
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0d1218'); bg.addColorStop(1, '#05070a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const halo = g.createRadialGradient(W * .85, 80, 10, W * .85, 80, 420); halo.addColorStop(0, 'rgba(255,176,0,.16)'); halo.addColorStop(1, 'rgba(255,176,0,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, W, H);
+    const M = 64; let y = 92;
+    g.fillStyle = '#ffb000'; g.font = F(600, 22); g.fillText('PANEL DE TRADING · INTERACTIVE BROKERS', M, y);
+    g.fillStyle = '#8e9aa3'; g.font = F(500, 22); g.textAlign = 'right';
+    g.fillText(new Intl.DateTimeFormat('es-ES', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid'}).format(new Date()), W - M, y); g.textAlign = 'left';
+    y += 64; g.fillStyle = '#f2f5f7'; g.font = F(700, 46, 'u'); g.fillText('Snapshot', M, y);
+    // filtros en dos columnas
+    y += 46; const fil = textoFiltros(); const colW = (W - 2 * M) / 2;
+    g.font = F(500, 23);
+    fil.forEach(([a, b], i) => {
+      const cx = M + (i % 2) * colW, cy = y + Math.floor(i / 2) * 38;
+      if (a === 'Ejecución' || a === 'Importe') return;
+      g.fillStyle = '#8e9aa3'; g.fillText(a + ':', cx, cy); const wa = g.measureText(a + ': ').width;
+      g.fillStyle = '#e6ebee'; g.fillText(b, cx + wa, cy);
+    });
+    y += Math.ceil(fil.filter(([a]) => a !== 'Ejecución' && a !== 'Importe').length / 2) * 38 + 8;
+    for (const [a, b] of fil.filter(([a]) => a === 'Importe' || a === 'Ejecución')) {
+      g.fillStyle = '#8e9aa3'; g.fillText(a + ':', M, y); const wa = g.measureText(a + ': ').width;
+      g.fillStyle = a === 'Ejecución' && b !== 'Real' ? '#c084fc' : '#e6ebee';
+      let t = b; while (g.measureText(t).width > W - 2 * M - wa && t.length > 10) t = t.slice(0, -2); if (t !== b) t += '…';
+      g.fillText(t, M + wa, y); y += 38;
+    }
+    // cifras
+    y += 22; const res = dash.data('resumen'), r0 = res.status === 'ok' && res.data ? res.data[0] : null;
+    const kp = [...document.querySelectorAll('.hx-kpi')].map((e) => [e.querySelector('p') ? e.querySelector('p').textContent.trim() : '', e.querySelector('strong') ? e.querySelector('strong').textContent.trim() : '', e.querySelector('.hx-kpi-sub') ? e.querySelector('.hx-kpi-sub').textContent.trim() : '']);
+    const cw = (W - 2 * M - 3 * 18) / 4;
+    kp.slice(0, 8).forEach(([et, v, sub], i) => {
+      const cx = M + (i % 4) * (cw + 18), cy = y + Math.floor(i / 4) * 150;
+      g.fillStyle = 'rgba(255,255,255,.05)'; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(cx, cy, cw, 132, 18); g.fill(); g.stroke();
+      g.fillStyle = '#8e9aa3'; const e2 = et.toUpperCase(); let te = 17; g.font = F(600, te); while (g.measureText(e2).width > cw - 32 && te > 11) { te -= 1; g.font = F(600, te); } g.fillText(e2, cx + 16, cy + 34);
+      const neg = /^[-−]/.test(v), pos = /pl|p&l/i.test(et) && !neg && /\d/.test(v) && v !== '0,00 US$';
+      g.fillStyle = i === 0 ? (neg ? '#ff6b4a' : pos ? '#3ddc84' : '#f2f5f7') : '#f2f5f7';
+      let tam = 34; g.font = F(700, tam, 'u'); while (g.measureText(v).width > cw - 32 && tam > 18) { tam -= 2; g.font = F(700, tam, 'u'); } g.fillText(v, cx + 16, cy + 82);
+      if (sub) { g.font = F(600, 17); g.fillStyle = /^[-−]/.test(sub) ? '#ff6b4a' : '#3ddc84'; g.fillText(sub, cx + 16, cy + 112); }
+    });
+    y += Math.ceil(Math.min(kp.length, 8) / 4) * 150 + 20;
+    // curva
+    const cu = dash.data('curva'), dd = cu.status === 'ok' && cu.data ? cu.data : [];
+    g.fillStyle = '#f2f5f7'; g.font = F(700, 28, 'u'); g.fillText('P&L acumulado', M, y + 10);
+    const x0 = M + 110, x1 = W - M, y0 = y + 44, y1 = H - 96;
+    if (dd.length) {
+      const clave = sinCom() ? 'acumulado_sin_comisiones' : 'acumulado';
+      const vals = dd.map((d) => d[clave]); let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals); if (mn === mx) { mn -= 1; mx += 1; }
+      const sx = (i) => x0 + (dd.length === 1 ? (x1 - x0) / 2 : i / (dd.length - 1) * (x1 - x0)), sy = (v) => y1 - (v - mn) / (mx - mn) * (y1 - y0);
+      g.font = F(500, 18); g.fillStyle = '#8e9aa3'; g.textAlign = 'right';
+      for (const t of d3.ticks(mn, mx, 5)) { g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, sy(t)); g.lineTo(x1, sy(t)); g.stroke(); g.fillText(usd.format(t).replace(',00', ''), x0 - 12, sy(t) + 6); }
+      g.textAlign = 'left';
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x0, sy(0)); g.lineTo(x1, sy(0)); g.stroke(); g.setLineDash([]);
+      const fin = vals[vals.length - 1], col = fin >= 0 ? '#3ddc84' : '#ff6b4a';
+      const ar = g.createLinearGradient(0, y0, 0, y1); ar.addColorStop(0, fin >= 0 ? 'rgba(61,220,132,.28)' : 'rgba(255,107,74,.05)'); ar.addColorStop(1, fin >= 0 ? 'rgba(61,220,132,.02)' : 'rgba(255,107,74,.28)');
+      g.beginPath(); g.moveTo(sx(0), sy(0)); vals.forEach((v, i) => g.lineTo(sx(i), sy(v))); g.lineTo(sx(vals.length - 1), sy(0)); g.closePath(); g.fillStyle = ar; g.fill();
+      g.beginPath(); vals.forEach((v, i) => (i ? g.lineTo(sx(i), sy(v)) : g.moveTo(sx(i), sy(v)))); g.strokeStyle = col; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
+      g.fillStyle = '#8e9aa3'; g.font = F(500, 18);
+      g.fillText(fmtDia(dd[0].dia), x0, y1 + 32); g.textAlign = 'right'; g.fillText(fmtDia(dd[dd.length - 1].dia), x1, y1 + 32); g.textAlign = 'left';
+    } else { g.fillStyle = '#8e9aa3'; g.font = F(500, 22); g.fillText('Sin operaciones en este periodo.', M, y0 + 40); }
+    return new Promise((ok) => k.toBlob(ok, 'image/png'));
+  };
+  window.hxCrearSnapshot = crearSnapshot;
+  document.getElementById('btn-snap').addEventListener('click', async () => {
+    avisoSnap('Generando…');
+    try {
+      const blob = await crearSnapshot();
+      const archivo = new File([blob], 'snapshot-trading.png', {type: 'image/png'});
+      const movil = matchMedia('(pointer: coarse)').matches;
+      if (movil && navigator.canShare && navigator.canShare({files: [archivo]})) { await navigator.share({files: [archivo], title: 'Snapshot del panel'}); avisoSnap('Listo para compartir.'); return; }
+      if (navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); avisoSnap('Imagen copiada: pégala en WhatsApp.'); return; }
+      throw new Error('sin portapapeles');
+    } catch (e) {
+      if (e && e.name === 'AbortError') { avisoSnap(''); return; }
+      try { const blob = await crearSnapshot(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'snapshot-trading.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); avisoSnap('No se pudo copiar; se ha descargado la imagen.'); }
+      catch { avisoSnap('No se pudo crear la imagen.'); }
+    }
+  });
   window.ESTRATEGIAS = ['Est A', 'Sin Estrategia'];
   window.marcarEstrategia = (id, v) => { const e = {...(dash.params().est || {})}; if (v) e[id] = v; else delete e[id]; setP({est: Object.keys(e).length ? e : null}); };
   window.selEstrategia = (id, actual, etiqueta) => {
